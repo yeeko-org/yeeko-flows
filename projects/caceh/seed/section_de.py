@@ -4,10 +4,10 @@ from infrastructure.box.models import Piece
 from projects.caceh import tabulador
 from services.seeder import FlowSeeder
 
-# Flow con description por opción (multiselect_desc.flow.json),
+# Flow de lista dependiente (multiselect_dependent_list.flow.json),
 # publicado en la WABA de CACEH (1628687012322287): los Flows
 # son por WABA, así que un número de otra cuenta no lo abre.
-FLOW_ID_DESC = "2196589514546823"
+FLOW_ID_DESC = "1506628934898864"
 
 
 def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:

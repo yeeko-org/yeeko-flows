@@ -60,8 +60,8 @@ PUERTA_ESPECIALIZADAS = (
     "especializadas", "Actividades especializadas",
     "Ama o amo de llaves, contratar personal, organizar eventos, seguridad "
     "y vigilancia, cuidar una casa o finca, y arreglos de mantenimiento. "
-    "Si la marcas te mostraré una nueva lista para que elijas cuáles "
-    "haces.")
+    "Si la marcas te mostraré una nueva lista para que elijas las que se "
+    "realizan.")
 
 ESPECIALIZADAS = [
     ("ama_llaves", "Ama/amo de llaves",
