@@ -142,6 +142,7 @@ class MultipleSelectBehavior:
         if dependent_list:
             # Every key the Flow declares must travel, hidden list included:
             # the list starts hidden and the gateway option reveals it.
+            data["hint"] = hint or ""
             data[DEPENDENT_DATA_KEYS["options"]] = dependent_list
             data[DEPENDENT_DATA_KEYS["label"]] = dependent_label or ""
             data[DEPENDENT_DATA_KEYS["hint"]] = dependent_hint or ""

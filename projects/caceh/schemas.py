@@ -43,7 +43,8 @@ JORNADA_PROMPT = _PREAMBULO + (
 
 # El PDF compara los días por texto exacto y con acento: un «miercoles» pelón
 # se cae de la SÉPTIMA y encima cuenta como día de descanso en la OCTAVA.
-# Como Literal viaja a Gemini como enum dentro del response_json_schema, el catálogo se impone en la generación, no después.
+# Como Literal viaja a Gemini como enum dentro del response_json_schema, el
+# catálogo se impone en la generación, no después.
 DiaSemana = Literal[
     "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
