@@ -105,26 +105,7 @@ hospedaje o alimentación.</p>
 
 <p class="clausula"><strong>CUARTA. DE LAS ACTIVIDADES.</strong> Las labores que
 desarrollará «LA PERSONA TRABAJADORA DEL HOGAR» serán las siguientes:
-de limpieza general ( {% if 'limpieza_general' in actividades %}X{% endif %} ),
-limpieza profunda ( {% if 'limpieza_profunda' in actividades %}X{% endif %} ),
-cocina sencilla ( {% if 'cocina_sencilla' in actividades %}X{% endif %} ),
-cocina intermedia ( {% if 'cocina_intermedia' in actividades %}X{% endif %} ),
-alta cocina ( {% if 'alta_cocina' in actividades %}X{% endif %} ),
-recamarera ( {% if 'recamarera' in actividades %}X{% endif %} ),
-lavado ( {% if 'lavado' in actividades %}X{% endif %} ),
-planchado ( {% if 'planchado' in actividades %}X{% endif %} ),
-labores de mantenimiento ( {% if 'mantenimiento' in actividades %}X{% endif %} ),
-cuidado de personas ( {% if 'cuidado_personas' in actividades %}X{% endif %} ),
-acompañamiento y/o asistencia personal ( {% if 'acompanamiento' in actividades %}X{% endif %} ),
-jardinería ( {% if 'jardineria' in actividades %}X{% endif %} ),
-cuidado de casa o fincas ( {% if 'cuidado_casa' in actividades %}X{% endif %} ),
-chofer ( {% if 'chofer' in actividades %}X{% endif %} ),
-limpieza de mascotas ( {% if 'limpieza_mascotas' in actividades %}X{% endif %} ),
-cuidado de mascotas ( {% if 'cuidado_mascotas' in actividades %}X{% endif %} ),
-vigilancia ( {% if 'vigilancia' in actividades %}X{% endif %} ),
-actividades en diversos domicilios ( {% if 'diversos_domicilios' in actividades %}X{% endif %} ),
-ama de llaves ( {% if 'ama_llaves' in actividades %}X{% endif %} ),
-mayordomo ( {% if 'mayordomo' in actividades %}X{% endif %} ).
+{{ actividades_texto or hueco.largo }}.
 «LA PERSONA TRABAJADORA DEL HOGAR» podrá desempeñar labores o tareas conexas o
 complementarias a su labor principal, por lo cual deberá recibir la compensación
 salarial correspondiente.</p>
@@ -149,13 +130,7 @@ la «PERSONA TRABAJADORA DEL HOGAR».</p>
 
 <p class="clausula"><strong>SÉPTIMA. JORNADA Y HORARIO.</strong> «LAS PARTES»
 acuerdan que la jornada será de las {{ hora_entrada or hueco.medio }} a las {{ hora_salida or hueco.medio }}
-horas los días lunes ( {% if 'lunes' in dias %}X{% endif %} ),
-martes ( {% if 'martes' in dias %}X{% endif %} ),
-miércoles ( {% if 'miércoles' in dias %}X{% endif %} ),
-jueves ( {% if 'jueves' in dias %}X{% endif %} ),
-viernes ( {% if 'viernes' in dias %}X{% endif %} ),
-sábados ( {% if 'sábado' in dias %}X{% endif %} ),
-domingos ( {% if 'domingo' in dias %}X{% endif %} )<sup>2</sup>. Además, gozará
+horas los días {{ dias_texto or hueco.largo }}<sup>2</sup>. Además, gozará
 del disfrute de los días de descanso obligatorio previstos en el artículo 74 de
 la LFT y en caso de que «LA PERSONA TRABAJADORA DEL HOGAR» labore el día de su
 descanso o en días de descanso obligatorio, «LA PERSONA EMPLEADORA» le pagará el

@@ -399,7 +399,13 @@ class FlowSeeder:
 
     def wa_form_step(self, piece: Piece, dest_piece: Piece, *,
                      options: list[dict], flow_id: str, body: str,
-                     extra: str, min: int = 1) -> Fragment:
+                     extra: str, min: int = 1,
+                     label: Optional[str] = None,
+                     hint: Optional[str] = None,
+                     dependent_options: Optional[list[dict]] = None,
+                     dependent_label: Optional[str] = None,
+                     dependent_hint: Optional[str] = None,
+                     gateway_option: Optional[str] = None) -> Fragment:
         """☑️ Pieza que MANDA un WhatsApp Flow multiselect y ESPERA el
         submit.
 
@@ -408,15 +414,29 @@ class FlowSeeder:
         avance a `dest_piece` lo dispara WaFormReplyProcessor (vía
         `dest_piece_pk`) cuando llega el `nfm_reply`. La lista de opciones
         va en `fragment.addl_params` (JSON) porque no cabe en el ParamValue
-        (CharField 255)."""
+        (CharField 255).
+
+        `dependent_options` es una segunda lista en la misma pantalla que
+        solo aparece al marcar `gateway_option`; pide el Flow de lista
+        dependiente (multiselect_dependent_list.flow.json)."""
         behavior = self.ensure_behavior("multiple_select", generic=True)
+        addl_params = {
+            "flow_id": flow_id, "body": body, "extra": extra,
+            "dest_piece_pk": dest_piece.pk, "options": options,
+            "min": min,
+        }
+        optional = {
+            "label": label, "hint": hint,
+            "dependent_options": dependent_options,
+            "dependent_label": dependent_label,
+            "dependent_hint": dependent_hint,
+            "gateway_option": gateway_option,
+        }
+        addl_params.update(
+            {k: v for k, v in optional.items() if v is not None})
         return self._fragment(
             piece, 0, fragment_type="behavior", behavior=behavior,
-            addl_params={
-                "flow_id": flow_id, "body": body, "extra": extra,
-                "dest_piece_pk": dest_piece.pk, "options": options,
-                "min": min,
-            })
+            addl_params=addl_params)
 
     # -------------------------------------------------------------- entrada
     def wire_global_start(self, piece: Piece) -> None:

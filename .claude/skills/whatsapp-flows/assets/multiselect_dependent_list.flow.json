@@ -1,0 +1,146 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "SELECT",
+      "title": "Selección",
+      "terminal": true,
+      "data": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "a",
+              "title": "Opción A",
+              "description": "Detalle de A"
+            },
+            {
+              "id": "b",
+              "title": "Opción B",
+              "description": "Muestra la segunda lista",
+              "on-select-action": {
+                "name": "update_data",
+                "payload": {
+                  "show_esp": true
+                }
+              },
+              "on-unselect-action": {
+                "name": "update_data",
+                "payload": {
+                  "show_esp": false
+                }
+              }
+            }
+          ]
+        },
+        "options_esp": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "x",
+              "title": "Opción X",
+              "description": "Detalle de X"
+            },
+            {
+              "id": "y",
+              "title": "Opción Y",
+              "description": "Detalle de Y"
+            }
+          ]
+        },
+        "show_esp": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "label": {
+          "type": "string",
+          "__example__": "¿Cuáles eliges?"
+        },
+        "label_esp": {
+          "type": "string",
+          "__example__": "¿Cuáles de estas?"
+        },
+        "flow_token": {
+          "type": "string",
+          "__example__": "TOKEN"
+        },
+        "hint": {
+          "type": "string",
+          "__example__": "(Puedes elegir varias)"
+        },
+        "hint_esp": {
+          "type": "string",
+          "__example__": "(Elige al menos una)"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "form",
+            "children": [
+              {
+                "type": "CheckboxGroup",
+                "name": "selection",
+                "label": "${data.label}",
+                "data-source": "${data.options}",
+                "required": true,
+                "description": "${data.hint}"
+              },
+              {
+                "type": "CheckboxGroup",
+                "name": "selection_esp",
+                "label": "${data.label_esp}",
+                "data-source": "${data.options_esp}",
+                "visible": "${data.show_esp}",
+                "required": "${data.show_esp}",
+                "description": "${data.hint_esp}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continuar",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "selection": "${form.selection}",
+                    "selection_esp": "${form.selection_esp}",
+                    "flow_token": "${data.flow_token}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

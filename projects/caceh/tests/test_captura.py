@@ -222,7 +222,7 @@ class CapturaTest(TestCase):
             "col. Juárez, C.P. 06600, Cuauhtémoc, Ciudad de México."))
         self.assertEqual(d.at_piece(), "d_actividades")
 
-        d.submit_form(["labor_1", "labor_2"])
+        d.submit_form(["limpieza_general", "lavado_planchado"])
         self.assertEqual(d.at_piece(), "d_sugerencia")
         d.press(title_of("d_sugerencia", "d_contacto"))
         texts = d.bot_texts()

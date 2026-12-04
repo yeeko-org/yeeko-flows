@@ -24,7 +24,6 @@ from django.test import TestCase
 from infrastructure.place.models import Space
 from infrastructure.xtra.models import Format
 from projects.caceh.flow_driver import FlowDriver, media_offline
-from projects.caceh import tabulador
 from projects.caceh.models import Contract
 from projects.caceh.pdf import build_html, render_planta
 from projects.caceh.tests.seed_titles import title_of
@@ -43,7 +42,7 @@ LUGAR_ACLARA = ("calle Avenida Reforma número 100, colonia Juárez, "
                 "C.P. 06600, alcaldía Cuauhtémoc, Ciudad de México")
 DESCANSO_OK = "una hora de descanso y se le da comida"
 # Items del multiselect D1 (ids del tabulador).
-ACTIVIDADES = ["labor_1", "labor_2"]
+ACTIVIDADES = ["limpieza_general", "lavado_planchado"]
 
 
 @skipUnless(bool(settings.GEMINI_API_KEY),
@@ -123,10 +122,11 @@ class FlowE2ETest(TestCase):
         d.tap(title_of("c_modo_pago", modo_pago="efectivo"))
         self.assertEqual(d.at_piece(), "c_lugar_abierta")
         self._unit_capture(LUGAR_OK, "d_actividades", LUGAR_ACLARA)
-        # D1: FormWa multiselect (items del tabulador). El submit escribe
-        # {{actividades}} y avanza a D4; con el tabulador encendido corre
-        # calcula_tabulador: labor_1/labor_2 -> sugerido 450, y el pago del
-        # caso queda dentro del margen de $100 -> sin aviso -> e_resumen.
+        # D1: FormWa multiselect (actividades del tabulador). El submit
+        # escribe {{actividades}} y avanza a D4; con el tabulador encendido
+        # corre calcula_tabulador: limpieza general y lavado -> sugerido 450,
+        # y el pago del caso queda dentro del margen de $100 -> sin aviso ->
+        # e_resumen.
         d.submit_form(ACTIVIDADES)
         self.assertEqual(d.at_piece(), "e_resumen")
 
@@ -156,19 +156,16 @@ class FlowE2ETest(TestCase):
             d.tap(title_of("e_resumen", "e_genera_pdf"))
         self.assertEqual(d.at_piece(), "e_despedida")
 
-        # task-5: la CUARTA marca exactamente las casillas de los labor_N
-        # elegidos en el multiselect (labor_1 -> limpieza general,
-        # labor_2 -> lavado y planchado) y ninguna más.
+        # La CUARTA imprime solo las actividades elegidas en el multiselect,
+        # por su título del formulario.
         self.assertEqual(len(rendered), 1)
         html = build_html(rendered[0], "planta")
         cuarta = html.split("CUARTA. DE LAS ACTIVIDADES")[1].split(
             "podrá desempeñar")[0]
-        expected = tabulador.casillas_contrato(ACTIVIDADES)
-        self.assertEqual(expected, ["limpieza_general", "lavado", "planchado"])
-        for texto in ("limpieza general ( X )", "lavado ( X )",
-                      "planchado ( X )"):
-            self.assertIn(texto, cuarta)
-        self.assertEqual(cuarta.count("( X )"), len(expected))
+        self.assertIn(
+            "serán las siguientes:\nlimpieza general y lavado y planchado.",
+            cuarta)
+        self.assertNotIn("( X )", cuarta)
 
         extras = d.extras()
         self.assertEqual(extras.get("flujo_completado"), "completo")

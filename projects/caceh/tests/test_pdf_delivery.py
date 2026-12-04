@@ -51,7 +51,7 @@ def _drive_to_resumen(d: FlowDriver) -> None:
     d.send("2500 a la semana")
     d.tap(title_of("c_modo_pago", modo_pago="efectivo"))
     d.send("domicilio")
-    d.submit_form(["labor_1", "labor_2"])
+    d.submit_form(["limpieza_general", "lavado_planchado"])
     assert d.at_piece() == "e_resumen", d.at_piece()
 
 

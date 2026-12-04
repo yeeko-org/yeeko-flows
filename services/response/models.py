@@ -162,7 +162,7 @@ class WaFormMessage(Message):
     def replace_text(self, extra_values_data: dict):
         super().replace_text(extra_values_data)
 
-        for key in ("title", "label"):
+        for key in ("title", "label", "hint", "label_esp", "hint_esp"):
             value = self.data.get(key)
             if isinstance(value, str):
                 self.data[key] = replace_parameter(extra_values_data, value)

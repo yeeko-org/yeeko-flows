@@ -40,15 +40,15 @@ class WaFormReplyProcessor:
         if not extra:
             return
 
-        self._validate_count(params)
+        selected = self._merged_selection(params.get("gateway_option"))
+        self._validate_count(params, selected)
 
         self.response.set_trigger(
             built_reply, is_direct=True,
             interaction_in=self.message.interaction)
 
         self.response.add_extra_value(
-            extra, self.message.selected, self.message.interaction,
-            origin="payload")
+            extra, selected, self.message.interaction, origin="payload")
 
         self._process_destination(params.get("dest_piece_pk"))
 
@@ -71,10 +71,25 @@ class WaFormReplyProcessor:
             )
         return extra
 
-    def _validate_count(self, params: dict) -> None:
+    def _merged_selection(self, gateway_option: Optional[str]) -> list:
+        """One list: the main ids plus the dependent ones, without the
+        gateway, which only reveals the dependent list.
+
+        The Flow still returns the dependent ids when the person ticked
+        some and then unticked the gateway (the list hides, its values
+        stay), so they count only while the gateway is selected."""
+        selected = list(self.message.selected)
+        if not gateway_option or gateway_option not in selected:
+            return selected
+        merged = [s for s in selected if s != gateway_option]
+        merged += [s for s in self.message.selected_dependent
+                   if s not in merged]
+        return merged
+
+    def _validate_count(self, params: dict, selected: list) -> None:
         # Non-blocking: the published Flow already enforces required/min/max
         # client-side; this is a server-side safety net that only logs.
-        count = len(self.message.selected)
+        count = len(selected)
         min_items = params.get("min") or 0
         max_items = params.get("max")
 

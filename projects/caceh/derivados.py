@@ -95,6 +95,43 @@ def texto_jornada(dias, entrada, salida) -> Optional[str]:
             f"{texto_hora(salida)}")
 
 
+def texto_dias(dias) -> Optional[str]:
+    """'de lunes a viernes' si son tres o más días seguidos; si no, la
+    lista en orden de semana: 'lunes, miércoles y sábado'."""
+    orden = [d for d in DIAS_SEMANA if d in (dias or [])]
+    if not orden:
+        return None
+    posiciones = [DIAS_SEMANA.index(d) for d in orden]
+    seguidos = posiciones[-1] - posiciones[0] == len(posiciones) - 1
+    if seguidos and len(orden) >= 3:
+        return f"de {orden[0]} a {orden[-1]}"
+    return lista_natural(orden)
+
+
+def texto_actividades(actividades) -> Optional[str]:
+    """Las actividades elegidas por su título del formulario, en minúscula
+    porque van dentro de la CUARTA, y en el orden del formulario, no en el
+    que se marcaron; las especializadas, agrupadas al final. Un id que no
+    es del tabulador (un labor_N de una sesión anterior al cambio de
+    catálogo) se ignora."""
+    elegidas = set(actividades or [])
+    ids = [a for a in tabulador.TITULOS if a in elegidas]
+
+    def _minuscula(item_id: str) -> str:
+        titulo = tabulador.TITULOS[item_id]
+        return titulo[:1].lower() + titulo[1:]
+
+    principales = [_minuscula(a) for a in ids
+                   if a not in tabulador.IDS_ESPECIALIZADAS]
+    especializadas = [_minuscula(a) for a in ids
+                      if a in tabulador.IDS_ESPECIALIZADAS]
+    if especializadas:
+        principales.append(
+            f"actividades especializadas "
+            f"({lista_natural(especializadas)})")
+    return lista_natural(principales) or None
+
+
 def texto_minutos(minutos) -> str:
     """30 -> '30 minutos', 60 -> '1 hora', 90 -> '1 hora y 30 minutos'."""
     try:

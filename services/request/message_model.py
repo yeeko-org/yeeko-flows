@@ -95,10 +95,12 @@ class WaFormReplyMessage(InteractionMessage):
     """Incoming WhatsApp Flows ("WaForm") completion (``nfm_reply``).
 
     ``flow_token`` correlates back to the ``BuiltReply`` created when the
-    form was sent; ``selected`` holds the chosen option ids.
+    form was sent; ``selected`` holds the chosen option ids and
+    ``selected_dependent`` those of the dependent list, if the Flow has one.
     """
     flow_token: str
     selected: list = []
+    selected_dependent: list = []
     response: dict = {}
 
     def record_interaction(self, api_record, member_account):

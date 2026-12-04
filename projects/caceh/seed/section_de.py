@@ -11,16 +11,23 @@ FLOW_ID_DESC = "2196589514546823"
 
 
 def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
-    # D1 ☑️ los 20 items del tabulador; el submit escribe la lista
-    # de ids en {{actividades}} y avanza directo a D4 (deriva_categoria
-    # murió: ya no hay categorías, la regla es max en calcula_tabulador).
-    options = tabulador.opciones()
+    # D1 ☑️ las 10 actividades principales más la puerta a las 6
+    # especializadas, que aparecen en la misma pantalla al marcarla; el
+    # submit escribe las dos listas juntas, sin la puerta, en
+    # {{actividades}} y avanza directo a D4 (la regla es max en
+    # calcula_tabulador).
     sdr.wa_form_step(
         p["d_actividades"], p["d_check_tabulador"],
         flow_id=FLOW_ID_DESC,
         body="¿Cuáles actividades realiza la persona trabajadora? 🧹",
         extra="actividades", min=1,
-        options=options)
+        options=tabulador.opciones(),
+        label="¿Cuáles actividades realiza?",
+        hint="(Puedes señalar varias)",
+        dependent_options=tabulador.opciones_especializadas(),
+        dependent_label="¿Cuáles de estas realiza?",
+        dependent_hint="(Debes señalar al menos una)",
+        gateway_option=tabulador.PUERTA_ESPECIALIZADAS[0])
 
     # D4: el tabulador nace ENCENDIDO; "no" es el apagador de config.
     sdr.bifurcation(

@@ -27,7 +27,7 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
             self._extra(name)
 
     def test_max_de_los_items_y_salario_bajo(self):
-        self._set("actividades", ["labor_1", "labor_19"])  # 342.47 y 904
+        self._set("actividades", ["limpieza_general", "adultos_mayores"])
         self._set("salario_diario", "500.0")
 
         CalculaTabuladorBehavior(self.response)
@@ -42,7 +42,7 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
 
     def test_dentro_del_margen_no_avisa(self):
         # 350 = 450 - 100 exactos: el margen es inclusivo (no avisa).
-        self._set("actividades", ["labor_2"])
+        self._set("actividades", ["lavado_planchado"])
         self._set("salario_diario", "350.0")
 
         CalculaTabuladorBehavior(self.response)
@@ -53,7 +53,7 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
         self.assertEqual(self.response.errors, [])
 
     def test_salario_arriba_del_sugerido_silencio(self):
-        self._set("actividades", ["labor_10"])  # 800
+        self._set("actividades", ["chofer"])  # 800
         self._set("salario_diario", "900.0")
 
         CalculaTabuladorBehavior(self.response)
@@ -62,7 +62,7 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
 
     def test_limpieza_general_avisa_debajo_del_minimo(self):
         # 342.47 - 100 dejaría pasar 300: el mínimo legal es el piso.
-        self._set("actividades", ["labor_1"])
+        self._set("actividades", ["limpieza_general"])
         self._set("salario_diario", "300.0")
 
         CalculaTabuladorBehavior(self.response)
@@ -72,7 +72,7 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
         self.assertEqual(data["salario_bajo"], "si")
 
     def test_limpieza_general_en_el_minimo_no_avisa(self):
-        self._set("actividades", ["labor_1"])
+        self._set("actividades", ["limpieza_general"])
         self._set("salario_diario", "342.47")
 
         CalculaTabuladorBehavior(self.response)
@@ -90,7 +90,7 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
         self.assertEqual(data["salario_sugerido"], "342.47")
 
     def test_sin_salario_diario_error_y_no_avisa(self):
-        self._set("actividades", ["labor_19"])
+        self._set("actividades", ["adultos_mayores"])
 
         CalculaTabuladorBehavior(self.response)
 
@@ -101,9 +101,12 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
             for e in self.response.errors))
 
     def test_titulos_respetan_limite_checkbox(self):
-        # Meta corta el CheckboxGroup en 20 opciones: la lista está justo
-        # en el límite, agregar una labor obliga a fusionar otra.
-        self.assertLessEqual(len(tabulador.opciones()), 20)
-        for opcion in tabulador.opciones():
-            self.assertLessEqual(len(opcion["title"]), 30, opcion["id"])
-            self.assertLessEqual(len(opcion["description"]), 300)
+        # Meta corta cada CheckboxGroup en 20 opciones, el título en 30 y
+        # la descripción en 300; vale para las dos listas del Flow.
+        for lista in (tabulador.opciones(),
+                      tabulador.opciones_especializadas()):
+            self.assertLessEqual(len(lista), 20)
+            for opcion in lista:
+                self.assertLessEqual(len(opcion["title"]), 30, opcion["id"])
+                self.assertLessEqual(
+                    len(opcion.get("description", "")), 300, opcion["id"])

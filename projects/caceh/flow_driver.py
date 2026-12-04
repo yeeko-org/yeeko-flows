@@ -276,11 +276,14 @@ class FlowDriver:
         built = qs.order_by("interaction__created").last()
         return str(built.uuid) if built else None
 
-    def submit_form(self, selection: list) -> list[dict]:
+    def submit_form(self, selection: list,
+                    selection_esp: Optional[list] = None) -> list[dict]:
         """Simula el submit de un WhatsApp Flow (`nfm_reply`). Toma el
         `flow_token` del formulario que el bot acaba de enviar (lo que el Flow
         real devolvería) y manda el payload de finalización con las opciones
-        elegidas; el motor lo enruta a `WaFormReplyProcessor`."""
+        elegidas; el motor lo enruta a `WaFormReplyProcessor`.
+
+        `selection_esp` es la lista dependiente; sin ella va vacía."""
         flow_token = self._last_flow_token()
         if not flow_token:
             raise AssertionError(
@@ -296,7 +299,8 @@ class FlowDriver:
                 "nfm_reply": {
                     "name": "flow", "body": "Sent",
                     "response_json": json.dumps(
-                        {"flow_token": flow_token, "selection": selection}),
+                        {"flow_token": flow_token, "selection": selection,
+                         "selection_esp": selection_esp or []}),
                 },
             },
         }

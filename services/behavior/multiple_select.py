@@ -13,6 +13,22 @@ def _as_int(value, default: Optional[int] = None) -> Optional[int]:
         return default
 
 
+# Keys of the dependent-list Flow (whatsapp-flows skill asset
+# multiselect_dependent_list.flow.json): they are fixed by the JSON
+# published on Meta, so renaming one means publishing a new Flow.
+DEPENDENT_DATA_KEYS = {
+    "options": "options_esp",
+    "label": "label_esp",
+    "hint": "hint_esp",
+    "visible": "show_esp",
+}
+
+
+def _toggle_action(visible: bool) -> dict:
+    return {"name": "update_data",
+            "payload": {DEPENDENT_DATA_KEYS["visible"]: visible}}
+
+
 def _normalize_options(options: list) -> List[dict]:
     """Turn ``[{value,label}]`` (or ``[{id,title}]``) into the
     ``[{id,title}]`` shape the Flow's CheckboxGroup data-source expects."""
@@ -53,6 +69,11 @@ class MultipleSelectBehavior:
             dest_piece_pk=None, label: Optional[str] = None,
             options: Optional[list] = None,
             options_extra: Optional[str] = None,
+            hint: Optional[str] = None,
+            dependent_options: Optional[list] = None,
+            dependent_label: Optional[str] = None,
+            dependent_hint: Optional[str] = None,
+            gateway_option: Optional[str] = None,
             header: Optional[str] = None, footer: Optional[str] = None,
             flow_cta: str = "Seleccionar", screen: str = "SELECT",
             min=None, max=None, fragment_id: Optional[int] = None, **kwargs
@@ -84,19 +105,27 @@ class MultipleSelectBehavior:
             )
             return
 
+        dependent_list = []
+        if dependent_options:
+            dependent_list = self._attach_dependent(
+                option_list, dependent_options, gateway_option)
+            if not dependent_list:
+                return
+
         min_items = _as_int(min, 0) or 0
         max_items = _as_int(max)
 
+        reply_params = {
+            "behavior": "multiple_select",
+            "extra": extra_obj.name,
+            "dest_piece_pk": _as_int(dest_piece_pk),
+            "min": min_items,
+            "max": max_items,
+        }
+        if dependent_list:
+            reply_params["gateway_option"] = str(gateway_option)
         built_reply = BuiltReply.objects.create(
-            is_for_write=True,
-            params={
-                "behavior": "multiple_select",
-                "extra": extra_obj.name,
-                "dest_piece_pk": _as_int(dest_piece_pk),
-                "min": min_items,
-                "max": max_items,
-            },
-        )
+            is_for_write=True, params=reply_params)
         flow_token = str(built_reply.uuid)
 
         data = {
@@ -108,6 +137,15 @@ class MultipleSelectBehavior:
         }
         if max_items is not None:
             data["max"] = max_items
+        if hint:
+            data["hint"] = hint
+        if dependent_list:
+            # Every key the Flow declares must travel, hidden list included:
+            # the list starts hidden and the gateway option reveals it.
+            data[DEPENDENT_DATA_KEYS["options"]] = dependent_list
+            data[DEPENDENT_DATA_KEYS["label"]] = dependent_label or ""
+            data[DEPENDENT_DATA_KEYS["hint"]] = dependent_hint or ""
+            data[DEPENDENT_DATA_KEYS["visible"]] = False
 
         message = WaFormMessage(
             # Liga la Interaction saliente al fragment: sin esto el usuario
@@ -135,6 +173,24 @@ class MultipleSelectBehavior:
                  "error": f"No se encontró el extra '{extra_name}'"}
             )
         return extra_obj
+
+    def _attach_dependent(
+            self, option_list: List[dict], dependent_options: list,
+            gateway_option: Optional[str]) -> List[dict]:
+        """Wire the gateway option to show/hide the dependent list and
+        return that list normalized; empty (with an error) if the gateway
+        is not one of the main options."""
+        gateway = next(
+            (o for o in option_list if o["id"] == str(gateway_option)), None)
+        if gateway is None:
+            self.response.add_error(
+                {"behavior": "multiple_select",
+                 "error": "gateway_option no está entre las opciones",
+                 "gateway_option": gateway_option})
+            return []
+        gateway["on-select-action"] = _toggle_action(True)
+        gateway["on-unselect-action"] = _toggle_action(False)
+        return _normalize_options(dependent_options)
 
     def _resolve_options(
             self, options: Optional[list], options_extra: Optional[str]

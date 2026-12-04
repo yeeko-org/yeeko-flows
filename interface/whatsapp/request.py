@@ -222,15 +222,19 @@ class WhatsAppRequest(RequestAbc):
         except (json.JSONDecodeError, TypeError):
             response = {}
 
-        selected = response.get("selection") or []
-        if not isinstance(selected, list):
-            selected = [selected]
+        def _as_list(key: str) -> list:
+            value = response.get(key) or []
+            return value if isinstance(value, list) else [value]
 
+        # «selection_esp» is the dependent list's key in the published Flow
+        # JSON; it arrives even when hidden, and the processor decides
+        # whether it counts.
         return WaFormReplyMessage(
             message_id=data.get("id", ""),
             timestamp=int(data.get("timestamp", 0)),
             flow_token=response.get("flow_token", ""),
-            selected=selected,
+            selected=_as_list("selection"),
+            selected_dependent=_as_list("selection_esp"),
             response=response,
         )
 

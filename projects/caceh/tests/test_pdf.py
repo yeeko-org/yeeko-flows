@@ -22,7 +22,8 @@ class RenderPlantaTestCase(CacehBehaviorTestBase):
             "lt_colonia": "Centro", "lt_cp": "06000",
             "lt_municipio": "Cuauhtémoc", "lt_estado": "CDMX",
             "inicio_dia": "1", "inicio_mes": "julio", "inicio_anio": "2026",
-            "actividades": ["limpieza_general", "lavado"],
+            "actividades_texto": "limpieza general y lavado y planchado",
+            "dias_texto": "de lunes a viernes",
             "periodicidad": "semanal", "salario_diario": "350.0",
             "modo_pago": "efectivo",
             "hora_entrada": "8:00", "hora_salida": "16:00",
@@ -53,7 +54,8 @@ class RenderEntradaSalidaTestCase(CacehBehaviorTestBase):
             "lt_colonia": "Centro", "lt_cp": "06000",
             "lt_municipio": "Cuauhtémoc", "lt_estado": "CDMX",
             "inicio_dia": "1", "inicio_mes": "julio", "inicio_anio": "2026",
-            "actividades": ["limpieza_general"],
+            "actividades_texto": "limpieza general",
+            "dias_texto": "lunes y martes",
             "periodicidad": "semanal", "salario_diario": "350.0",
             "modo_pago": "efectivo",
             "hora_entrada": "8:00", "hora_salida": "16:00",
@@ -170,11 +172,11 @@ class GeneraPdfTestCase(CacehBehaviorTestBase):
         # ciudad_firma cae a lt_municipio (vacío aquí) si no se capturó
         self.assertIn("firma_mes", datos)
 
-    def test_actividades_del_flow_marcan_casillas_de_la_cuarta(self):
-        # Regresión: el multiselect guarda ids del tabulador y la cláusula
-        # CUARTA usa otro vocabulario; sin traducción salen todas vacías.
+    def test_actividades_del_flow_se_imprimen_en_la_cuarta(self):
+        # El multiselect guarda ids del tabulador; la CUARTA imprime sus
+        # títulos del formulario.
         self._extra("actividades", self.fmt_json)
-        self._set("actividades", ["labor_3", "labor_19"])
+        self._set("actividades", ["limpieza_profunda", "adultos_mayores"])
         with mock.patch("projects.caceh.behaviors.genera_pdf.Media") as MM, \
              mock.patch(
                  "projects.caceh.behaviors.genera_pdf.render_planta",
@@ -184,17 +186,15 @@ class GeneraPdfTestCase(CacehBehaviorTestBase):
 
         datos = mock_render.call_args.args[0]
         self.assertEqual(
-            datos["actividades"],
-            ["limpieza_profunda", "cuidado_personas", "acompanamiento"])
+            datos["actividades_texto"],
+            "limpieza profunda y cuidado de adultos mayores")
 
         html = build_html(datos, "planta")
-        for texto in ("limpieza profunda ( X )", "cuidado de personas ( X )",
-                      "acompañamiento y/o asistencia personal ( X )"):
-            self.assertIn(texto, html)
-        # Ninguna otra casilla de la CUARTA queda marcada.
         cuarta = html.split("CUARTA. DE LAS ACTIVIDADES")[1].split(
             "podrá desempeñar")[0]
-        self.assertEqual(cuarta.count("( X )"), 3)
+        self.assertIn("limpieza profunda y cuidado de adultos mayores.",
+                      cuarta)
+        self.assertNotIn("( X )", cuarta)
 
     def test_entrada_salida_usa_render_entrada_salida(self):
         self._extra("tipo_contrato")
