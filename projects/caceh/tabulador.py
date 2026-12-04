@@ -4,8 +4,8 @@ especializadas, en 6 niveles.
 Fuente de diseño: `bot_caceh/tabulador.md`. Única fuente para el seed (las
 dos listas del multiselect), para el behavior `calcula_tabulador` y para la
 CUARTA del PDF: el salario sugerido es el MÁXIMO de las actividades marcadas
-y el aviso solo se dispara si el salario pactado queda debajo por más del
-margen (decisión 2026-07-08).
+y el aviso se dispara si el pago diario pactado queda debajo del mayor entre
+el sugerido menos el margen y el salario mínimo.
 """
 
 MARGEN_MXN = 100
