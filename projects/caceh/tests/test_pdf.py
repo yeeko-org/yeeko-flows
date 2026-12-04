@@ -5,11 +5,14 @@ Correr: .venv/bin/python manage.py test projects.caceh
 """
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from projects.caceh.behaviors.entrega_pdf import EntregaPdfBehavior
 from projects.caceh.behaviors.genera_pdf import (
     GeneraPdfBehavior, _texto_descanso)
+from projects.caceh.derivados import texto_actividades, texto_dias
 from projects.caceh.pdf import (
-    build_html, render_entrada_salida, render_planta)
+    HUECO_LARGO, build_html, render_entrada_salida, render_planta)
 from projects.caceh.tests.test_behaviors import CacehBehaviorTestBase
 
 
@@ -22,7 +25,7 @@ class RenderPlantaTestCase(CacehBehaviorTestBase):
             "lt_colonia": "Centro", "lt_cp": "06000",
             "lt_municipio": "Cuauhtémoc", "lt_estado": "CDMX",
             "inicio_dia": "1", "inicio_mes": "julio", "inicio_anio": "2026",
-            "actividades_texto": "limpieza general y lavado y planchado",
+            "actividades_texto": "limpieza general; lavado y planchado",
             "dias_texto": "de lunes a viernes",
             "periodicidad": "semanal", "salario_diario": "350.0",
             "modo_pago": "efectivo",
@@ -124,6 +127,60 @@ class TextoDescansoTestCase(CacehBehaviorTestBase):
                 self.assertEqual(_texto_descanso(minutos), esperado)
 
 
+
+class TextoDiasTestCase(SimpleTestCase):
+    def test_dias_en_frase(self):
+        casos = [
+            (["viernes", "lunes", "miércoles", "martes", "jueves"],
+             "de lunes a viernes"),
+            (["sábado", "viernes", "domingo"], "de viernes a domingo"),
+            (["sábado", "lunes", "miércoles"], "lunes, miércoles y sábado"),
+            (["martes", "lunes"], "lunes y martes"),
+            (["jueves"], "jueves"),
+            ([], None), (None, None),
+        ]
+        for dias, esperado in casos:
+            with self.subTest(dias=dias):
+                self.assertEqual(texto_dias(dias), esperado)
+
+
+class TextoActividadesTestCase(SimpleTestCase):
+    def test_orden_del_formulario_y_especializadas_al_final(self):
+        # Marcadas en desorden, con dos especializadas entre las principales.
+        texto = texto_actividades([
+            "mantenimiento", "ninos", "ama_llaves", "cocina_diaria",
+            "limpieza_general"])
+        self.assertEqual(texto, (
+            "limpieza general; cocina diaria; cuidado de niños; actividades "
+            "especializadas (ama/amo de llaves; mantenimiento)"))
+
+    def test_casos_sueltos(self):
+        casos = [
+            (["chofer", "lavado_planchado", "limpieza_general"],
+             "limpieza general; lavado y planchado; chofer y cuidado del "
+             "auto"),
+            (["seguridad_vigilancia"],
+             "actividades especializadas (seguridad y vigilancia)"),
+            (["jardineria"], "jardinería"),
+            # Un id del catálogo anterior no cuenta como actividad.
+            (["labor_3", "mascotas"], "cuidado de mascotas"),
+            (["labor_3", "labor_19"], None),
+            ([], None), (None, None),
+        ]
+        for actividades, esperado in casos:
+            with self.subTest(actividades=actividades):
+                self.assertEqual(texto_actividades(actividades), esperado)
+
+    def test_sin_actividades_validas_la_cuarta_lleva_hueco(self):
+        texto = texto_actividades(["labor_3"])
+        for tipo in ("planta", "entrada_salida"):
+            with self.subTest(tipo=tipo):
+                html = build_html({"actividades_texto": texto}, tipo)
+                cuarta = html.split("CUARTA. DE LAS ACTIVIDADES")[1].split(
+                    "podrá desempeñar")[0]
+                self.assertIn(
+                    f"serán las siguientes:\n{HUECO_LARGO}.", cuarta)
+
 class GeneraPdfTestCase(CacehBehaviorTestBase):
     def setUp(self):
         super().setUp()
@@ -187,12 +244,12 @@ class GeneraPdfTestCase(CacehBehaviorTestBase):
         datos = mock_render.call_args.args[0]
         self.assertEqual(
             datos["actividades_texto"],
-            "limpieza profunda y cuidado de adultos mayores")
+            "limpieza profunda; cuidado de adultos mayores")
 
         html = build_html(datos, "planta")
         cuarta = html.split("CUARTA. DE LAS ACTIVIDADES")[1].split(
             "podrá desempeñar")[0]
-        self.assertIn("limpieza profunda y cuidado de adultos mayores.",
+        self.assertIn("limpieza profunda; cuidado de adultos mayores.",
                       cuarta)
         self.assertNotIn("( X )", cuarta)
 

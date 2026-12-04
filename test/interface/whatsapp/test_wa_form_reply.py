@@ -148,3 +148,49 @@ class WaFormReplyValidationTest(TestCase):
         WaFormReplyProcessor(message, response).process()
 
         self.assertTrue(response.errors)
+
+
+class WaFormReplyDependentListTest(TestCase):
+    """A Flow with a dependent list returns two lists; the extra keeps one,
+    without the gateway option that only reveals the second."""
+
+    def setUp(self):
+        self.space = SpaceFactory()
+        account = AccountFactory(space=self.space)
+        member = MemberFactory(
+            space=self.space, user=UserFactory(phone="5550000001"))
+        self.sender = MemberAccountFactory(account=account, member=member)
+        json_format = FormatFactory(name="json")
+        self.extra = ExtraFactory(
+            name="activities", space=self.space, format=json_format,
+            flow=None, deleted=False)
+        self.dest = PieceFactory(
+            deleted=False, written=None, default_extra=None, behavior=None)
+
+    def _stored(self, selected, dependent, **params):
+        built_reply = BuiltReply.objects.create(
+            is_for_write=True,
+            params={"extra": "activities", "dest_piece_pk": self.dest.pk,
+                    "min": 1, **params})
+        response = WhatsAppResponseNoSend(
+            sender=self.sender, platform_name="whatsapp")
+        message = WaFormReplyMessage(
+            message_id="wamid.X", timestamp=0,
+            flow_token=str(built_reply.uuid), selected=selected,
+            selected_dependent=dependent)
+        WaFormReplyProcessor(message, response).process()
+        return ExtraValue.objects.get(extra=self.extra).get_value()
+
+    def test_gateway_selected_merges_both_lists_without_it(self):
+        stored = self._stored(
+            ["cook", "special"], ["keys", "garden"], gateway_option="special")
+        self.assertEqual(stored, ["cook", "keys", "garden"])
+
+    def test_gateway_unticked_discards_hidden_dependent_values(self):
+        # The Flow hides the list but still returns what was ticked in it.
+        stored = self._stored(["cook"], ["keys"], gateway_option="special")
+        self.assertEqual(stored, ["cook"])
+
+    def test_without_gateway_option_keeps_main_selection(self):
+        stored = self._stored(["cook", "special"], ["keys"])
+        self.assertEqual(stored, ["cook", "special"])

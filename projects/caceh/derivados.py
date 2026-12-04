@@ -113,7 +113,11 @@ def texto_actividades(actividades) -> Optional[str]:
     porque van dentro de la CUARTA, y en el orden del formulario, no en el
     que se marcaron; las especializadas, agrupadas al final. Un id que no
     es del tabulador (un labor_N de una sesión anterior al cambio de
-    catálogo) se ignora."""
+    catálogo) se ignora.
+
+    Se separan con «; » y sin conjunción antes de la última: varios
+    títulos llevan su propia «y», «e» u «o» («lavado y planchado») y con
+    comas no se sabría dónde termina cada actividad."""
     elegidas = set(actividades or [])
     ids = [a for a in tabulador.TITULOS if a in elegidas]
 
@@ -127,9 +131,8 @@ def texto_actividades(actividades) -> Optional[str]:
                       if a in tabulador.IDS_ESPECIALIZADAS]
     if especializadas:
         principales.append(
-            f"actividades especializadas "
-            f"({lista_natural(especializadas)})")
-    return lista_natural(principales) or None
+            f"actividades especializadas ({'; '.join(especializadas)})")
+    return "; ".join(principales) or None
 
 
 def texto_minutos(minutos) -> str:

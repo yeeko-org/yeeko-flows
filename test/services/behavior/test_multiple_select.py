@@ -12,7 +12,7 @@ from services.behavior.multiple_select import MultipleSelectBehavior
 from test.interface.whatsapp.no_send import WhatsAppResponseNoSend
 
 
-class MultipleSelectBehaviorTest(TestCase):
+class MultipleSelectTestBase(TestCase):
     def setUp(self):
         self.space = SpaceFactory()
         account = AccountFactory(space=self.space)
@@ -28,6 +28,8 @@ class MultipleSelectBehaviorTest(TestCase):
         self.response = WhatsAppResponseNoSend(
             sender=self.sender, platform_name="whatsapp")
 
+
+class MultipleSelectBehaviorTest(MultipleSelectTestBase):
     def test_sends_flow_and_creates_built_reply(self):
         MultipleSelectBehavior(
             response=self.response,
@@ -96,3 +98,59 @@ class MultipleSelectBehaviorTest(TestCase):
         )
         self.assertTrue(self.response.errors)
         self.assertEqual(self.response.message_list, [])
+
+
+class MultipleSelectDependentListTest(MultipleSelectTestBase):
+    """The dependent-list Flow on Meta declares its data keys; a key that
+    does not travel breaks the form on the phone."""
+
+    MAIN = [{"id": "cook", "title": "Cocina"},
+            {"id": "special", "title": "Especializadas"}]
+    DEPENDENT = [{"id": "keys", "title": "Llaves"}]
+
+    def _send(self, **params) -> dict:
+        MultipleSelectBehavior(
+            response=self.response, flow_id="123456", body="Elige",
+            extra="activities", dest_piece_pk=self.dest.pk, min=1,
+            **params)
+        if not self.response.message_list:
+            return {}
+        action = self.response.message_list[0]["interactive"]["action"]
+        return action["parameters"]["flow_action_payload"]["data"]
+
+    def test_dependent_list_sends_every_declared_key(self):
+        data = self._send(
+            options=self.MAIN, hint="Puedes elegir varias",
+            dependent_options=self.DEPENDENT, dependent_label="¿Cuáles?",
+            dependent_hint="Al menos una", gateway_option="special")
+
+        self.assertFalse(self.response.errors)
+        self.assertEqual(data["hint"], "Puedes elegir varias")
+        self.assertEqual(data["options_esp"], self.DEPENDENT)
+        self.assertEqual(data["label_esp"], "¿Cuáles?")
+        self.assertEqual(data["hint_esp"], "Al menos una")
+        self.assertIs(data["show_esp"], False)
+
+        cook, special = data["options"]
+        self.assertNotIn("on-select-action", cook)
+        self.assertNotIn("on-unselect-action", cook)
+        self.assertEqual(
+            special["on-select-action"],
+            {"name": "update_data", "payload": {"show_esp": True}})
+        self.assertEqual(
+            special["on-unselect-action"],
+            {"name": "update_data", "payload": {"show_esp": False}})
+
+    def test_without_dependent_params_data_keys_are_unchanged(self):
+        data = self._send(options=self.MAIN)
+        self.assertEqual(
+            set(data),
+            {"title", "label", "options", "min", "flow_token"})
+        self.assertEqual(data["options"], self.MAIN)
+
+    def test_gateway_not_among_options_adds_error_and_sends_nothing(self):
+        self._send(options=self.MAIN, dependent_options=self.DEPENDENT,
+                   gateway_option="missing")
+        self.assertTrue(self.response.errors)
+        self.assertEqual(self.response.message_list, [])
+        self.assertFalse(BuiltReply.objects.exists())

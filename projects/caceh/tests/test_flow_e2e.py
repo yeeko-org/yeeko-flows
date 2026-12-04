@@ -163,7 +163,7 @@ class FlowE2ETest(TestCase):
         cuarta = html.split("CUARTA. DE LAS ACTIVIDADES")[1].split(
             "podrá desempeñar")[0]
         self.assertIn(
-            "serán las siguientes:\nlimpieza general y lavado y planchado.",
+            "serán las siguientes:\nlimpieza general; lavado y planchado.",
             cuarta)
         self.assertNotIn("( X )", cuarta)
 

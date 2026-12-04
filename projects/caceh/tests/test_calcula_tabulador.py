@@ -5,12 +5,14 @@ WhatsApp.
 
 Correr: .venv/bin/python manage.py test projects.caceh
 """
+from django.core.management import call_command
+
+from infrastructure.box.models import Fragment
 from infrastructure.place.factories import AccountFactory
 
 from projects.caceh.behaviors.calcula_tabulador import (
     CalculaTabuladorBehavior,
 )
-from projects.caceh import tabulador
 from projects.caceh.tests.test_behaviors import (
     CacehBehaviorTestBase, StubResponse,
 )
@@ -101,12 +103,19 @@ class CalculaTabuladorTestCase(CacehBehaviorTestBase):
             for e in self.response.errors))
 
     def test_titulos_respetan_limite_checkbox(self):
-        # Meta corta cada CheckboxGroup en 20 opciones, el título en 30 y
-        # la descripción en 300; vale para las dos listas del Flow.
-        for lista in (tabulador.opciones(),
-                      tabulador.opciones_especializadas()):
-            self.assertLessEqual(len(lista), 20)
-            for opcion in lista:
+        # Meta corta cada CheckboxGroup en 20 opciones, el título en 30, la
+        # descripción en 300 y la etiqueta de la lista en 30; vale para las
+        # dos listas del Flow. Se lee lo sembrado, que es lo que viaja.
+        call_command("seed_flow", space=self.space.pk)
+        params = Fragment.objects.get(
+            piece__name="d_actividades",
+            piece__crate__flow__space=self.space,
+            fragment_type="behavior").addl_params
+        for lista, etiqueta in (("options", "label"),
+                                ("dependent_options", "dependent_label")):
+            self.assertLessEqual(len(params[etiqueta]), 30, etiqueta)
+            self.assertLessEqual(len(params[lista]), 20, lista)
+            for opcion in params[lista]:
                 self.assertLessEqual(len(opcion["title"]), 30, opcion["id"])
                 self.assertLessEqual(
                     len(opcion.get("description", "")), 300, opcion["id"])

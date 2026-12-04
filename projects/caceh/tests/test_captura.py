@@ -250,6 +250,39 @@ class CapturaTest(TestCase):
         self.assertNotIn("___", declaraciones.split("C)</strong>")[0])
         self.assertIn("$200.00", html)
 
+    def test_15_especializada_fija_el_sugerido_y_sale_en_la_cuarta(self):
+        d = self._trabajadora_hasta_jornada("5215500000151")
+        self._hasta_modo_pago(d)  # 2500 a la semana, de lunes a viernes
+        d.tap(title_of("c_modo_pago", modo_pago="efectivo"))
+        d.send("Av. Reforma 100, col. Juárez")
+        self.assertEqual(d.at_piece(), "d_actividades")
+
+        # Lavado (450) y, tras la puerta, ama de llaves (800): con $500
+        # diarios solo la especializada deja el pago debajo del margen.
+        d.submit_form(["lavado_planchado", "especializadas"], ["ama_llaves"])
+        extras = d.extras()
+        self.assertEqual(extras.get("actividades"),
+                         ["lavado_planchado", "ama_llaves"])
+        self.assertEqual(extras.get("salario_sugerido"), "800")
+        self.assertEqual(extras.get("salario_bajo"), "si")
+        self.assertEqual(d.at_piece(), "d_sugerencia")
+        d.press(title_of("d_sugerencia", "d_contacto"))
+        self.assertEqual(d.at_piece(), "e_resumen")
+
+        rendered: list[dict] = []
+
+        def _spy(datos):
+            rendered.append(datos)
+            return render_planta(datos)
+
+        with patch("projects.caceh.behaviors.genera_pdf.render_planta",
+                   side_effect=_spy):
+            d.tap(title_of("e_resumen", "e_genera_pdf"))
+        self.assertIn(
+            "serán las siguientes:\nlavado y planchado; actividades "
+            "especializadas (ama/amo de llaves).",
+            build_html(rendered[0], "planta"))
+
     def test_14_nombres_insisten_una_vez_y_nunca_se_sueltan(self):
         d = FlowDriver("5215500000141")
         d.send("hola")
