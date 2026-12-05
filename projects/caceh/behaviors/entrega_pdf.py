@@ -10,6 +10,8 @@ from projects.caceh.behaviors.base import CacehBehaviorBase
 
 class EntregaPdfBehavior(CacehBehaviorBase):
     behavior_name = "entrega_pdf"
+    # El pie del documento es copy: lo escribe el seed por paso.
+    PARAMETERS = {"caption": ("string", None)}
 
     def run(self) -> None:
         pk = self._read("pdf_contrato")
@@ -39,4 +41,5 @@ class EntregaPdfBehavior(CacehBehaviorBase):
         self.response.message_multimedia(
             media_type="document", media_id=media_id,
             fragment_id=self.params.get("fragment_id"),
+            caption=self.params.get("caption") or "",
             filename="Contrato de trabajo del hogar.pdf")

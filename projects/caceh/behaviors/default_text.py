@@ -15,8 +15,13 @@ hoy solo hay silencio.
 
 Por eso este behavior avisa y **vuelve a rendir la pieza donde estaba**: la
 persona ve otra vez la pregunta (con sus botones) y el contexto queda donde
-debía. Si acababa de terminar, lo que se repite es la despedida, con su botón de
-empezar otro contrato.
+debía.
+
+Con el contrato ya entregado no hay pregunta pendiente: la respuesta es la
+despedida, con su botón de empezar otro contrato, y sin el aviso, porque la
+persona casi nunca la vio (solo la recibe al cierre la trabajadora de entrada
+por salida) y «te repito lo último» sería falso. Así un «Hola» tardío tampoco
+repite el recordatorio del IMSS ni el documento.
 
 Las capturas de texto libre no llegan aquí: `process_written` corre antes y una
 Written acepta cualquier texto (`services/processor/written.py`), así que un
@@ -29,6 +34,9 @@ from infrastructure.talk.models import Interaction
 from projects.caceh.behaviors.base import CacehBehaviorBase
 from services.processor.piece import PieceProcessor
 
+# Lo que contesta cualquier texto con el contrato ya entregado.
+PIEZA_FINAL = "e_despedida"
+
 AVISO = ("No entendí ese mensaje. 🙈\n\n"
          "Te repito lo último que te mandé, para que lo contestes ahí mismo.")
 
@@ -37,6 +45,10 @@ class DefaultTextBehavior(CacehBehaviorBase):
     behavior_name = "default_text"
 
     def run(self) -> None:
+        final = self._piece_final()
+        if final:
+            PieceProcessor(final, self.response).process()
+            return
         self.response.message_text(AVISO)
         piece = self._piece_pendiente()
         if not piece:
@@ -44,6 +56,13 @@ class DefaultTextBehavior(CacehBehaviorBase):
             # aviso solo ya rompe el silencio.
             return
         PieceProcessor(piece, self.response).process()
+
+    def _piece_final(self) -> Optional[Piece]:
+        if self._read("flujo_completado") != "completo":
+            return None
+        return Piece.objects.filter(
+            name=PIEZA_FINAL, crate__flow__space=self.space,
+            deleted=False).first()
 
     def _piece_pendiente(self) -> Optional[Piece]:
         # Misma derivación que calculate_context_piece, pero exigiendo

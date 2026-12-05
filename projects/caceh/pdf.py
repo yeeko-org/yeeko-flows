@@ -11,14 +11,11 @@ from jinja2 import Template
 from num2words import num2words
 from weasyprint import HTML
 
+from projects.caceh.derivados import (
+    HUECO_CORTO, HUECO_LARGO, HUECO_MEDIO, domicilio_contrato,
+    frase_descanso_planta, frase_dias, frase_periodicidad, lugar_firma)
+
 _TEMPLATES_DIR = Path(__file__).parent / "templates" / "caceh"
-# Lo que se imprime en lugar de un dato obligatorio que el bot pidió y no
-# logró entender, para escribirlo a mano. Lo opcional que falta se omite.
-# Cada hueco mide según lo que se escribe ahí: un número de casa o un día
-# caben en uno corto; una calle o una colonia piden uno largo.
-HUECO_CORTO = "______"
-HUECO_MEDIO = "____________"
-HUECO_LARGO = "________________________"
 HUECOS = {"corto": HUECO_CORTO, "medio": HUECO_MEDIO, "largo": HUECO_LARGO}
 
 _TEMPLATES = {
@@ -28,13 +25,16 @@ _TEMPLATES = {
 
 
 def _apocope(palabras: str) -> str:
-    """'uno' final se apocopa ante sustantivo: veintiuno -> veintiún,
-    ciento uno -> ciento un (acento solo cuando queda dentro de palabra)."""
-    if palabras.endswith("veintiuno"):
-        return palabras[:-len("veintiuno")] + "veintiún"
-    if palabras.endswith("uno"):
-        return palabras[:-len("uno")] + "un"
-    return palabras
+    """'uno' se apocopa ante sustantivo y ante «mil»: «veintiún pesos»,
+    «ciento un pesos», «veintiún mil pesos», «doscientos un mil». num2words
+    da la forma de contar («veintiuno mil»)."""
+    tokens = palabras.split()
+    for i, token in enumerate(tokens):
+        antes_de_sustantivo = i == len(tokens) - 1 or tokens[i + 1] == "mil"
+        if antes_de_sustantivo and token.endswith("uno"):
+            tokens[i] = ("veintiún" if token == "veintiuno"
+                         else token[:-len("uno")] + "un")
+    return " ".join(tokens)
 
 
 def _parse_monto(valor):
@@ -48,23 +48,28 @@ def _parse_monto(valor):
 
 
 def monto_formateado(valor) -> str:
-    """'350.00': dos decimales fijos para la QUINTA. Vacía si no hay monto,
-    para que la plantilla omita también el signo $."""
+    """'2,500.00': miles con coma y dos decimales fijos. Vacía si no hay
+    monto, para que la plantilla omita también el signo $."""
     monto = _parse_monto(valor)
-    return f"{monto:.2f}" if monto is not None else ""
+    return f"{monto:,.2f}" if monto is not None else ""
 
 
 def monto_en_letras(valor) -> str:
     """Monto en palabras para la QUINTA, en el formato del contrato original:
-    'trescientos cincuenta pesos 00/100 M.N'. Cadena vacía si no hay monto
+    'dos mil quinientos pesos 00/100 M.N.'. Cadena vacía si no hay monto
     usable: lo no capturado se omite, nunca se imprime una línea en blanco."""
     monto = _parse_monto(valor)
     if monto is None:
         return ""
     pesos, centavos = divmod(int(monto.scaleb(2).to_integral_value()), 100)
     letras = _apocope(num2words(pesos, lang="es"))
-    unidad = "peso" if pesos == 1 else "pesos"
-    return f"{letras} {unidad} {centavos:02d}/100 M.N"
+    if pesos == 1:
+        unidad = "peso"
+    elif letras.endswith(("millón", "millones")):
+        unidad = "de pesos"
+    else:
+        unidad = "pesos"
+    return f"{letras} {unidad} {centavos:02d}/100 M.N."
 
 
 def build_html(datos: dict, tipo_contrato: str = "planta") -> str:
@@ -72,11 +77,18 @@ def build_html(datos: dict, tipo_contrato: str = "planta") -> str:
     para poder afirmar el contenido en tests sin generar el PDF."""
     name = _TEMPLATES.get(tipo_contrato, _TEMPLATES["planta"])
     tpl = (_TEMPLATES_DIR / name).read_text(encoding="utf-8")
-    # El monto en letras se deriva aquí y no en genera_pdf para que valga
-    # igual en cualquier ruta de render (incluidas las pruebas del HTML).
+    # Las frases se derivan aquí y no en genera_pdf para que valgan igual
+    # en cualquier ruta de render (incluidas las pruebas del HTML). La
+    # QUINTA imprime el pago tal como se pactó, no su equivalente diario.
+    dias = datos.get("dias") or []
     datos = {**datos, "hueco": HUECOS,
-             "salario_monto": monto_formateado(datos.get("salario_diario")),
-             "salario_letras": monto_en_letras(datos.get("salario_diario"))}
+             "salario_monto": monto_formateado(datos.get("monto_pago")),
+             "salario_letras": monto_en_letras(datos.get("monto_pago")),
+             "salario_frase": frase_periodicidad(datos.get("periodicidad")),
+             "domicilio_texto": domicilio_contrato(datos),
+             "lugar_firma": lugar_firma(datos),
+             "dias_frase": frase_dias(dias),
+             "descanso_planta": frase_descanso_planta(dias)}
     return Template(tpl).render(**datos)
 
 

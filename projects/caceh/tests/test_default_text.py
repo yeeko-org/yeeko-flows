@@ -19,6 +19,7 @@ from infrastructure.box.models import Fragment
 from infrastructure.place.models import Space
 from infrastructure.xtra.models import Format
 from projects.caceh.flow_driver import FlowDriver, gemini_fake, media_offline
+from projects.caceh.tests.seed_titles import title_of
 
 WA_ID = "5215500000021"
 
@@ -43,24 +44,33 @@ class DefaultTextTest(TestCase):
     def tearDown(self):
         gc.collect()
 
-    # La rama de la empleadora se escribe aquí y no se reusa la de
-    # test_pdf_delivery porque aquella pasa por los botones de §A que hoy
-    # están rojos (task-4) y nunca llega al multiselect.
     @staticmethod
-    def _empleadora_hasta_resumen(d: FlowDriver) -> None:
+    def _hasta_resumen(d: FlowDriver, operador: str = "empleadora",
+                       tipo: str = "planta", modo: str = "En efectivo"):
         d.send("hola")
-        d.tap("Empleadora")
+        d.tap(title_of("a_quien_eres", operador=operador))
         d.send("Marcela Ruiz Soto")     # gemini fake: datos canónicos
         d.send("Juana Pérez López")
-        d.tap("De planta")
+        if operador == "empleadora":
+            d.tap(title_of("a_tipo_empleadora", tipo_contrato=tipo))
+        else:
+            d.tap(title_of("a_mayor_edad", mayor_edad="si"))
+            if tipo == "planta":
+                d.tap(title_of("a_num_empleadoras", "a_duerme"))
+                d.tap(title_of("a_duerme", tipo_contrato="planta"))
+            else:
+                d.tap(title_of("a_num_empleadoras",
+                               tipo_contrato="entrada_salida"))
         # Cada captura responde con su recap y la siguiente pregunta en el
         # mismo envío: no hay botón de confirmar.
         d.send("jornada")
-        d.tap("Empieza ahora")
+        if tipo == "entrada_salida":
+            d.send("descanso")
+        d.tap(title_of("c_relacion_previa", "c_pago_abierta"))
         d.send("2500 a la semana")
-        d.tap("En efectivo")
+        d.tap(modo)
         d.send("domicilio")
-        d.submit_form(["limpieza_general", "lavado"])
+        d.submit_form(["limpieza_general", "lavado_planchado"])
         assert d.at_piece() == "e_resumen", d.at_piece()
 
     def test_texto_fuera_de_guion_repite_la_pregunta_pendiente(self):
@@ -110,15 +120,17 @@ class DefaultTextTest(TestCase):
 
     def test_texto_tras_la_despedida_reofrece_empezar_otro(self):
         """El caso del correo de Fósforo: terminado un contrato, «Hola» ya no
-        cae en el vacío — vuelve la despedida y con ella su botón."""
+        cae en el vacío — llega la despedida y con ella su botón, sin el
+        aviso de «No entendí»: casi nadie la había visto antes."""
         d = self.d
         with gemini_fake():
-            self._empleadora_hasta_resumen(d)
+            self._hasta_resumen(d)
             d.send("Todo correcto")
-            self.assertEqual(d.at_piece(), "e_despedida")
+            self.assertEqual(d.at_piece(), "e_seguro_social")
 
             d.send("Hola")
-            self.assertIn("No entendí", " ".join(d.bot_texts()))
+            self.assertNotIn("No entendí", " ".join(d.bot_texts()))
+            self.assertEqual(self._piezas(d.last_turn), ["e_despedida"])
             self.assertEqual(d.at_piece(), "e_despedida")
 
             d.tap("Crear otro contrato")
@@ -134,7 +146,7 @@ class DefaultTextTest(TestCase):
     def test_resumen_dice_la_modalidad_en_palabras(self):
         d = self.d
         with gemini_fake():
-            self._empleadora_hasta_resumen(d)
+            self._hasta_resumen(d)
         resumen = d.bot_texts()[-1]
         self.assertEqual(self._piezas(d.last_turn)[-1], "e_resumen")
         self.assertIn("Contrato de planta", resumen)
@@ -142,24 +154,42 @@ class DefaultTextTest(TestCase):
         self.assertIn("💵 $2,500 a la semana, pago en efectivo", resumen)
         self.assertNotIn("{{", resumen)
 
-    def test_cierre_seguro_social_antes_de_la_despedida(self):
-        """La despedida con su botón cierra la pantalla; por eso es lo único
-        que un «Hola» posterior repite, sin volver a mandar lo del IMSS."""
+    def test_ambas_se_guarda_y_el_resumen_lo_dice(self):
         d = self.d
         with gemini_fake():
-            self._empleadora_hasta_resumen(d)
-            d.send("Todo correcto")
-            self.assertEqual(
-                [m["type"] for m in d.last_turn],
-                ["document", "text", "interactive"])
-            self.assertEqual(
-                self._piezas(d.last_turn),
-                ["e_entrega_pdf", "e_seguro_social", "e_despedida"])
-            self.assertEqual(d.bot_buttons(), ["Crear otro contrato"])
+            self._hasta_resumen(d, modo="Ambas")
+        self.assertEqual(d.extras().get("modo_pago"), "mixto")
+        self.assertIn("pago en efectivo o por transferencia",
+                      d.bot_texts()[-1])
 
-            d.send("Hola")
-            self.assertNotIn("e_seguro_social", self._piezas(d.last_turn))
-            self.assertEqual(self._piezas(d.last_turn)[-1], "e_despedida")
-            self.assertEqual(d.last_turn[-1]["type"], "interactive")
-            self.assertEqual(d.bot_buttons(), ["Crear otro contrato"])
-            self.assertEqual(d.at_piece(), "e_despedida")
+    def test_cierre_seguro_social_y_despedida_segun_quien_firma(self):
+        """El PDF llega con su pie y le sigue lo del IMSS. La despedida con
+        su botón cierra la pantalla solo de la trabajadora de entrada por
+        salida (puede tener otras empleadoras); los demás terminan en lo del
+        IMSS. Un «Hola» posterior trae solo la despedida a todos: ni el aviso
+        de «No entendí», ni lo del IMSS, ni el documento."""
+        casos = [
+            ("trabajadora", "entrada_salida", True),
+            ("trabajadora", "planta", False),
+            ("empleadora", "entrada_salida", False),
+            ("empleadora", "planta", False),
+        ]
+        for n, (operador, tipo, con_despedida) in enumerate(casos):
+            with self.subTest(operador=operador, tipo=tipo), gemini_fake():
+                d = FlowDriver(f"52155000003{n}")
+                self._hasta_resumen(d, operador, tipo)
+                d.send("Todo correcto")
+                documento = d.last_turn[0]
+                self.assertEqual(documento["type"], "document")
+                self.assertIn("Imprímanlo dos veces y fírmenlo",
+                              documento["document"].get("caption", ""))
+                piezas = ["e_entrega_pdf", "e_seguro_social"]
+                if con_despedida:
+                    piezas.append("e_despedida")
+                self.assertEqual(self._piezas(d.last_turn), piezas)
+
+                d.send("Hola")
+                self.assertEqual(self._piezas(d.last_turn), ["e_despedida"])
+                self.assertNotIn("No entendí", " ".join(d.bot_texts()))
+                self.assertEqual(d.bot_buttons(), ["Crear otro contrato"])
+                self.assertEqual(d.at_piece(), "e_despedida")

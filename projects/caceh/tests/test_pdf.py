@@ -3,6 +3,7 @@ genera_pdf escribe pdf_contrato. Sin red (Media mockeada) ni IA.
 
 Correr: .venv/bin/python manage.py test projects.caceh
 """
+import re
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -10,10 +11,41 @@ from django.test import SimpleTestCase
 from projects.caceh.behaviors.entrega_pdf import EntregaPdfBehavior
 from projects.caceh.behaviors.genera_pdf import (
     GeneraPdfBehavior, _texto_descanso)
-from projects.caceh.derivados import texto_actividades, texto_dias
+from projects.caceh.derivados import (
+    texto_actividades, texto_comidas, texto_dias)
 from projects.caceh.pdf import (
-    HUECO_LARGO, build_html, render_entrada_salida, render_planta)
+    HUECO_LARGO, HUECO_MEDIO, build_html, render_entrada_salida,
+    render_planta)
 from projects.caceh.tests.test_behaviors import CacehBehaviorTestBase
+
+TIPOS = ("planta", "entrada_salida")
+
+
+def datos_completos(**cambios) -> dict:
+    """Un contrato con todo capturado; cada prueba cambia solo lo suyo."""
+    return {
+        "empl_nombre": "Marcela Ruiz Soto",
+        "trab_nombre": "Juana Pérez López",
+        "lt_calle": "Av. Reforma", "lt_ext": "100", "lt_int": "3",
+        "lt_colonia": "Juárez", "lt_cp": "06600",
+        "lt_municipio": "Cuauhtémoc", "lt_estado": "Ciudad de México",
+        "ciudad_firma": "Cuauhtémoc",
+        "inicio_dia": "1", "inicio_mes": "julio", "inicio_anio": "2026",
+        "actividades_texto": "limpieza general; lavado y planchado",
+        "monto_pago": "2500", "periodicidad": "semanal",
+        "salario_diario": "500.0", "modo_pago": "efectivo",
+        "hora_entrada": "8:00", "hora_salida": "16:00",
+        "dias": ["lunes", "martes", "miércoles", "jueves", "viernes"],
+        "descanso_texto": "1 hora", "comidas_texto": "la comida",
+        "firma_dia": "4", "firma_mes": "diciembre", "firma_anio": "2026",
+        **cambios,
+    }
+
+
+def clausula(html: str, nombre: str, siguiente: str) -> str:
+    """El texto de una cláusula en un solo renglón, sin etiquetas."""
+    texto = " ".join(re.sub(r"<[^>]+>", "", html).split())
+    return texto.split(nombre, 1)[1].split(siguiente, 1)[0]
 
 
 class RenderPlantaTestCase(CacehBehaviorTestBase):
@@ -26,8 +58,7 @@ class RenderPlantaTestCase(CacehBehaviorTestBase):
             "lt_municipio": "Cuauhtémoc", "lt_estado": "CDMX",
             "inicio_dia": "1", "inicio_mes": "julio", "inicio_anio": "2026",
             "actividades_texto": "limpieza general; lavado y planchado",
-            "dias_texto": "de lunes a viernes",
-            "periodicidad": "semanal", "salario_diario": "350.0",
+            "periodicidad": "semanal", "monto_pago": "2500",
             "modo_pago": "efectivo",
             "hora_entrada": "8:00", "hora_salida": "16:00",
             "dias": ["lunes", "martes", "miércoles", "jueves", "viernes"],
@@ -58,23 +89,24 @@ class RenderEntradaSalidaTestCase(CacehBehaviorTestBase):
             "lt_municipio": "Cuauhtémoc", "lt_estado": "CDMX",
             "inicio_dia": "1", "inicio_mes": "julio", "inicio_anio": "2026",
             "actividades_texto": "limpieza general",
-            "dias_texto": "lunes y martes",
-            "periodicidad": "semanal", "salario_diario": "350.0",
+            "periodicidad": "semanal", "monto_pago": "2500",
             "modo_pago": "efectivo",
             "hora_entrada": "8:00", "hora_salida": "16:00",
             "dias": ["lunes", "martes"],
-            "descanso_texto": "1 hora", "comidas_incluidas": ["comida"],
+            "descanso_texto": "1 hora", "comidas_texto": "la comida",
             "ciudad_firma": "Ciudad de México",
             "firma_dia": "29", "firma_mes": "junio", "firma_anio": "2026",
         }
 
     def test_html_usa_clausulas_de_entrada_salida(self):
         html = build_html(self._datos(), "entrada_salida")
+        texto = " ".join(html.split())
         self.assertIn("MODALIDAD DE ENTRADA POR SALIDA", html)
         self.assertIn("OCTAVA. DEL DESCANSO", html)
-        self.assertIn("descanso de 1 hora", html)  # descanso_texto
-        self.assertIn("comida ( X )", html)        # marca la comida elegida
-        self.assertIn("desayuno (  )", html)       # las no elegidas, vacías
+        self.assertIn("descanso de 1 hora", texto)  # descanso_texto
+        # Solo la comida elegida, en prosa y sin casillas.
+        self.assertIn("durante ese periodo la comida.", texto)
+        self.assertNotIn("desayuno", texto)
         # No debe colarse la OCTAVA de planta (descanso nocturno/dormitorio).
         self.assertNotIn("descanso nocturno", html)
 
@@ -88,12 +120,12 @@ class MontoEnLetrasTestCase(CacehBehaviorTestBase):
     def test_montos_a_letras_y_formato(self):
         from projects.caceh.pdf import monto_en_letras, monto_formateado
         casos = [
-            ("350.0", "trescientos cincuenta pesos 00/100 M.N", "350.00"),
-            (2800.5, "dos mil ochocientos pesos 50/100 M.N", "2800.50"),
-            ("$1,250.75", "mil doscientos cincuenta pesos 75/100 M.N",
-             "1250.75"),
-            (1, "un peso 00/100 M.N", "1.00"),
-            (21, "veintiún pesos 00/100 M.N", "21.00"),
+            ("350.0", "trescientos cincuenta pesos 00/100 M.N.", "350.00"),
+            (2800.5, "dos mil ochocientos pesos 50/100 M.N.", "2,800.50"),
+            ("$1,250.75", "mil doscientos cincuenta pesos 75/100 M.N.",
+             "1,250.75"),
+            (1, "un peso 00/100 M.N.", "1.00"),
+            (21, "veintiún pesos 00/100 M.N.", "21.00"),
         ]
         for valor, letras, monto in casos:
             with self.subTest(valor=valor):
@@ -106,12 +138,97 @@ class MontoEnLetrasTestCase(CacehBehaviorTestBase):
 
     def test_monto_invalido_no_deja_parentesis_ni_signo(self):
         from projects.caceh.pdf import build_html
-        html = build_html({"salario_diario": ""}, "planta")
+        html = build_html({"monto_pago": ""}, "planta")
         self.assertNotIn("()", html)
         self.assertNotIn("de $,", html)
-        con_monto = build_html({"salario_diario": "350.0"}, "planta")
+        con_monto = build_html({"monto_pago": "350.0"}, "planta")
         self.assertIn("$350.00", con_monto)
-        self.assertIn("(trescientos cincuenta pesos 00/100 M.N)", con_monto)
+        self.assertIn("(trescientos cincuenta pesos 00/100 M.N.)", con_monto)
+
+
+class ComidasEnLaOctavaTestCase(SimpleTestCase):
+    def test_ninguna_una_dos_y_tres_comidas_en_orden_del_dia(self):
+        casos = [
+            ([], "descanso de 1 hora2, sin alimentos incluidos."),
+            (["comida"], "durante ese periodo la comida."),
+            (["cena", "desayuno"],
+             "durante ese periodo el desayuno y la cena."),
+            (["cena", "comida", "desayuno"],
+             "durante ese periodo el desayuno, la comida y la cena."),
+        ]
+        for comidas, esperado in casos:
+            with self.subTest(comidas=comidas):
+                html = build_html(datos_completos(
+                    comidas_texto=texto_comidas(comidas)), "entrada_salida")
+                self.assertIn(esperado, clausula(html, "OCTAVA.", "NOVENA."))
+
+
+class QuintaTestCase(SimpleTestCase):
+    def test_el_pago_pactado_con_su_periodicidad_sin_el_diario(self):
+        casos = [
+            ("diaria", "600",
+             "$600.00 (seiscientos pesos 00/100 M.N.) al día"),
+            ("semanal", "2500",
+             "$2,500.00 (dos mil quinientos pesos 00/100 M.N.) a la semana"),
+            ("quincenal", "6000",
+             "$6,000.00 (seis mil pesos 00/100 M.N.) a la quincena"),
+            ("mensual", "21000",
+             "$21,000.00 (veintiún mil pesos 00/100 M.N.) al mes"),
+        ]
+        for tipo in TIPOS:
+            for periodicidad, monto, pago in casos:
+                with self.subTest(tipo=tipo, periodicidad=periodicidad):
+                    html = build_html(datos_completos(
+                        periodicidad=periodicidad, monto_pago=monto), tipo)
+                    quinta = clausula(html, "QUINTA.", "SEXTA.")
+                    self.assertIn(
+                        f"de forma {periodicidad}, pactando un salario de "
+                        f"{pago}, el cual", quinta)
+                    self.assertNotIn("DIARIO", quinta)
+                    self.assertNotIn("$500.00", quinta)
+
+    def test_monto_o_periodicidad_faltante_deja_su_hueco(self):
+        for tipo in TIPOS:
+            with self.subTest(tipo=tipo, falta="monto"):
+                quinta = clausula(build_html(
+                    datos_completos(monto_pago=""), tipo), "QUINTA.", "SEXTA.")
+                self.assertIn(
+                    f"pactando un salario de ${HUECO_MEDIO} a la semana, el "
+                    "cual", quinta)
+            with self.subTest(tipo=tipo, falta="periodicidad"):
+                quinta = clausula(build_html(
+                    datos_completos(periodicidad=""), tipo),
+                    "QUINTA.", "SEXTA.")
+                self.assertIn(f"de forma {HUECO_MEDIO}, pactando", quinta)
+                self.assertIn("00/100 M.N.), el cual", quinta)
+
+
+class SextaTestCase(SimpleTestCase):
+    def test_tres_modos_de_pago_y_nunca_cheque(self):
+        recibos = ("en efectivo, otorgando «LA PERSONA EMPLEADORA» los "
+                   "recibos correspondientes")
+        banco = "por depósito o transferencia a la cuenta bancaria"
+        casos = [
+            ("efectivo", f"se efectuará {recibos}, previo"),
+            ("transferencia", f"se efectuará {banco}, previo"),
+            ("mixto", f"se efectuará {recibos}, o {banco}, previo"),
+        ]
+        for tipo in TIPOS:
+            for modo, esperado in casos:
+                with self.subTest(tipo=tipo, modo=modo):
+                    html = build_html(datos_completos(modo_pago=modo), tipo)
+                    self.assertIn(esperado,
+                                  clausula(html, "SEXTA.", "SÉPTIMA."))
+                    self.assertNotIn("cheque", html)
+
+
+class SinCasillasTestCase(SimpleTestCase):
+    def test_con_todos_los_datos_no_hay_casillas_ni_nota_retirada(self):
+        for tipo in TIPOS:
+            with self.subTest(tipo=tipo):
+                html = build_html(datos_completos(), tipo)
+                self.assertIsNone(re.search(r"\(\s*X?\s*\)", html))
+                self.assertNotIn("Seleccionar máximo", html)
 
 
 class TextoDescansoTestCase(CacehBehaviorTestBase):
@@ -185,14 +302,14 @@ class GeneraPdfTestCase(CacehBehaviorTestBase):
     def setUp(self):
         super().setUp()
         for name in ("empl_nombre_completo", "trab_nombre_completo",
-                     "pago_periodicidad", "salario_diario", "modo_pago",
+                     "pago_periodicidad", "monto_pago", "modo_pago",
                      "hora_entrada", "hora_salida", "pdf_contrato"):
             self._extra(name)
         self._extra("dias_laborables", self.fmt_json)
         self._set("empl_nombre_completo", "Marcela Ruiz Soto")
         self._set("trab_nombre_completo", "Juana Pérez López")
         self._set("pago_periodicidad", "semanal")
-        self._set("salario_diario", "350.0")
+        self._set("monto_pago", "2500")
         self._set("modo_pago", "efectivo")
         self._set("hora_entrada", "8:00")
         self._set("hora_salida", "16:00")
@@ -226,7 +343,7 @@ class GeneraPdfTestCase(CacehBehaviorTestBase):
         self.assertEqual(datos["empl_nombre"], "Marcela Ruiz Soto")
         self.assertEqual(datos["periodicidad"], "semanal")
         self.assertEqual(datos["dias"][0], "lunes")
-        # ciudad_firma cae a lt_municipio (vacío aquí) si no se capturó
+        self.assertEqual(datos["monto_pago"], "2500")
         self.assertIn("firma_mes", datos)
 
     def test_actividades_del_flow_se_imprimen_en_la_cuarta(self):

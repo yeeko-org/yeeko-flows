@@ -364,13 +364,23 @@ class FlowSeeder:
                        order=len(branches))
         d.rules.all().delete()
 
-    def link(self, origin: Piece, dest: Piece) -> Destination:
-        # The piece's «next». A 'destinations' piece or a content piece that
-        # expects nothing (no buttons, capture or behavior) follows it as
-        # soon as it is shown; a piece that does expect something follows it
-        # when the button, capture or behavior has no destination of its
-        # own.
-        return self._dest(dest, piece=origin)
+    def link(self, origin: Piece, dest: Piece,
+             when: Optional[dict[str, str]] = None) -> Destination:
+        """The piece's «next». A 'destinations' piece or a content piece
+        that expects nothing (no buttons, capture or behavior) follows it
+        as soon as it is shown; a piece that does expect something follows
+        it when the button, capture or behavior has no destination of its
+        own.
+
+        `when` ({extra_name: value}) makes it conditional: followed only
+        when every extra holds its value; otherwise the piece ends there."""
+        d = self._dest(dest, piece=origin, is_default=not when)
+        d.rules.all().delete()
+        for extra_name, value in (when or {}).items():
+            ConditionRule.objects.create(
+                destination=d, extra=self.extras[extra_name],
+                extra_values=[value], match_all_rules=True)
+        return d
 
     def behavior_step(self, piece: Piece, behavior_name: str, dest: Piece,
                       *, generic: bool = False,

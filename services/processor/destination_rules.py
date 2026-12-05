@@ -15,7 +15,8 @@ def destination_find(
 ) -> Destination | None:
 
     destinations_list = list(destinations)
-    if len(destinations_list) == 1:
+    # A lone conditional destination still has to meet its rules.
+    if len(destinations_list) == 1 and destinations_list[0].is_default:
         return destinations_list[0]
 
     default_destination = None

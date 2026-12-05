@@ -1,6 +1,7 @@
 """§C · Antigüedad, pago y lugar."""
 from infrastructure.box.models import Piece
 
+from projects.caceh.derivados import TEXTO_MODO_PAGO
 from projects.caceh.seed.textos import NO_ENTENDI_DATO, PREGUNTA_FECHA
 from services.seeder import FlowSeeder
 
@@ -51,12 +52,16 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
     }, params={"schema": "pago"})
     sdr.link(p["c_pago_abierta"], p["c_modo_pago"])
 
+    # modo_pago es la clave que lee la SEXTA; modo_pago_texto, cómo lo
+    # dice el resumen.
+    def modo(valor: str) -> dict:
+        return {"modo_pago": valor,
+                "modo_pago_texto": TEXTO_MODO_PAGO[valor]}
+
     sdr.buttons(p["c_modo_pago"], "¿Y cómo se le paga?", [
-        ("En efectivo", p["c_salario_diario"], {"modo_pago": "efectivo"}),
-        ("Transferencia", p["c_salario_diario"],
-         {"modo_pago": "transferencia"}),
-        # ("Mixto", p["c_salario_diario"],
-        #  {"modo_pago": "mixto"}),
+        ("En efectivo", p["c_salario_diario"], modo("efectivo")),
+        ("Transferencia", p["c_salario_diario"], modo("transferencia")),
+        ("Ambas", p["c_salario_diario"], modo("mixto")),
     ])
 
     # C8 ⚙️ calcula_salario_diario (proyecto): monto+periodicidad+días.

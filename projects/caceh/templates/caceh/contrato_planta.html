@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <style>
-  @page { size: letter; margin: 2.2cm 2cm; }
+  @page {
+    size: letter; margin: 2.2cm 2cm;
+    @bottom-center {
+      content: "Página " counter(page) " de " counter(pages);
+      font-family: "DejaVu Serif", serif; font-size: 8.5pt; color: #444;
+    }
+  }
   body { font-family: "DejaVu Serif", serif; font-size: 11pt;
          line-height: 1.4; text-align: justify; color: #111; }
   h1 { font-size: 12pt; text-align: center; margin: 0 0 .6em; }
@@ -11,7 +17,10 @@
        letter-spacing: .35em; }
   p { margin: .5em 0; }
   .clausula { margin-top: .6em; }
-  .firma { margin-top: 2.2em; }
+  .firma { margin-top: 1.5em; }
+  /* La ratificación y las firmas van juntas: una página que
+     empiece con firmas sueltas no dice qué se firma. */
+  .cierre { break-inside: avoid; }
   .firmas-tabla { width: 100%; margin-top: 3em;
                   border-collapse: separate; border-spacing: 2em 0;
                   text-align: center; font-size: 10pt;
@@ -21,7 +30,11 @@
   .firmas-tabla .firma-testigo td { border-top: none; padding-top: 3em; }
   .firmas-tabla .linea-testigo { border-top: 1px solid #111; padding-top: .4em;
                                  width: 50%; margin: 0 auto; }
-  .notas { margin-top: 2em; font-size: 8.5pt; color: #444; }
+  .notas { margin-top: 1.2em; font-size: 8.5pt; color: #444; }
+  /* Subido con top y sin line-height propio: vertical-align: super
+     ensancharía su renglón. */
+  sup { vertical-align: baseline; position: relative; top: -.45em;
+        font-size: 70%; line-height: 0; }
   small { font-size: 8.5pt; }
 </style>
 </head>
@@ -30,11 +43,11 @@
 <h1>CONTRATO INDIVIDUAL DE TRABAJO POR TIEMPO INDETERMINADO,
 EN SU «MODALIDAD DE PLANTA»<sup>1</sup></h1>
 
-<p>Que celebran por una parte <strong>{{ empl_nombre }}</strong> a quien en lo
-sucesivo se le denominará como <strong>«LA PERSONA EMPLEADORA»</strong> y por
-otra parte <strong>{{ trab_nombre }}</strong> a quien en lo sucesivo se le
-denominará como
-<strong>«LA PERSONA TRABAJADORA DEL HOGAR»</strong>, al tenor de las siguientes:</p>
+<p>Contrato que celebran, por una parte, <strong>{{ empl_nombre }}</strong>, a
+quien en lo sucesivo se le denominará como <strong>«LA PERSONA
+EMPLEADORA»</strong>, y, por otra parte, <strong>{{ trab_nombre }}</strong>, a
+quien en lo sucesivo se le denominará como <strong>«LA PERSONA TRABAJADORA DEL
+HOGAR»</strong>, al tenor de las siguientes:</p>
 
 <h2>DECLARACIONES</h2>
 
@@ -45,8 +58,9 @@ nacionalidad {{ trab_nacionalidad }}{% endif %}{% if trab_edad %}, tener la edad
 de {{ trab_edad }} años{% endif %}{% if curp %}, CURP {{ curp }}{% endif %}{% if
 nss %}, NSS {{ nss }}{% endif %}{% if trab_telefono %}, número telefónico
 {{ trab_telefono }}{% endif %}{% if trab_correo %}, correo electrónico
-{{ trab_correo }}{% endif %} y que cuenta con capacidad legal para celebrar el
-presente contrato.</p>
+{{ trab_correo }}{% endif %}{% if trab_nacionalidad or trab_edad or curp or nss
+or trab_telefono or trab_correo %} y{% endif %} que cuenta con capacidad legal
+para celebrar el presente contrato.</p>
 
 {% if trab_dom_calle %}
 <p><strong>B)</strong> Que su domicilio se encuentra ubicado en calle
@@ -56,8 +70,10 @@ C.P. {{ trab_dom_cp }} alcaldía/municipio {{ trab_dom_municipio }} Estado
 {{ trab_dom_estado }}.</p>
 {% endif %}
 
-<p><strong>C)</strong> Que conoce las labores que «LA PERSONA EMPLEADORA» requiere y que
-cuenta con los conocimientos, la capacidad y los recursos necesarios para
+{# Sin domicilio de la trabajadora (no se captura) los incisos siguen
+seguidos: el que sigue a A) es B). #}
+<p><strong>{{ 'C' if trab_dom_calle else 'B' }})</strong> Que conoce las labores
+que «LA PERSONA EMPLEADORA» requiere y que cuenta con los conocimientos, la capacidad y los recursos necesarios para
 desarrollarlas y dar cabal cumplimiento a las obligaciones contenidas en el
 presente contrato.</p>
 
@@ -67,14 +83,13 @@ presente contrato.</p>
 nacionalidad {{ empl_nacionalidad }}{% endif %}{% if empl_edad %}, tener la edad
 de {{ empl_edad }} años{% endif %}{% if empl_curp %}, CURP {{ empl_curp }}{% endif
 %}{% if empl_telefono %}, número telefónico {{ empl_telefono }}{% endif %}{% if
-empl_correo %}, correo electrónico {{ empl_correo }}{% endif %} y que cuenta con
-capacidad legal para celebrar el presente contrato.</p>
+empl_correo %}, correo electrónico {{ empl_correo }}{% endif %}{% if
+empl_nacionalidad or empl_edad or empl_curp or empl_telefono or empl_correo
+%} y{% endif %} que cuenta con capacidad legal para celebrar el presente
+contrato.</p>
 
-<p><strong>B)</strong> Que su domicilio se encuentra ubicado en calle
-{{ lt_calle or hueco.largo }} número exterior {{ lt_ext or hueco.corto }}{% if lt_int %}
-número interior {{ lt_int }}{% endif %} colonia {{ lt_colonia or hueco.largo }}{% if
-lt_cp %} C.P. {{ lt_cp }}{% endif %} alcaldía/municipio
-{{ lt_municipio or hueco.largo }} Estado {{ lt_estado or hueco.largo }}.</p>
+<p><strong>B)</strong> Que su domicilio se encuentra ubicado en
+{{ domicilio_texto }}.</p>
 
 <p><strong>C)</strong> Que requiere de los servicios de «LA PERSONA TRABAJADORA
 DEL HOGAR», de la cual reconoce que es apta para el desarrollo de las
@@ -104,34 +119,36 @@ previo aviso con al menos 8 días hábiles de anticipación, en cuyo caso «LA
 PERSONA EMPLEADORA» pagará los gastos por concepto
 de viáticos, hospedaje o alimentación.</p>
 
-<p class="clausula"><strong>CUARTA. DE LAS ACTIVIDADES.</strong> Las labores que
-desarrollará «LA PERSONA TRABAJADORA DEL HOGAR» serán las siguientes:
+<p class="clausula"><strong>CUARTA. DE LAS ACTIVIDADES.</strong>{% if
+actividades_una %} La labor que desarrollará «LA PERSONA TRABAJADORA DEL HOGAR»
+será la siguiente:{% else %} Las labores que desarrollará «LA PERSONA
+TRABAJADORA DEL HOGAR» serán las siguientes:{% endif %}
 {{ actividades_texto or hueco.largo }}.
 «LA PERSONA TRABAJADORA DEL HOGAR» podrá desempeñar labores o tareas conexas o
 complementarias a su labor principal, por lo cual deberá recibir la compensación
 salarial correspondiente.</p>
 
 <p class="clausula"><strong>QUINTA. DEL SALARIO.</strong> «LAS PARTES» convienen
-en que el pago de los salarios deberá retribuirse de forma:
-diaria ( {% if periodicidad == 'diaria' %}X{% endif %} ),
-semanal ( {% if periodicidad == 'semanal' %}X{% endif %} ) o
-quincenal ( {% if periodicidad == 'quincenal' %}X{% endif %} ), pactando un
-SALARIO DIARIO de {% if salario_monto %}${{ salario_monto }}{% else %}${{ hueco.medio }}{% endif %}{% if salario_letras %}
-({{ salario_letras }}){% endif %}, el cual se compromete «LA
+en que el pago de los salarios deberá retribuirse de forma
+{{ periodicidad or hueco.medio }}, pactando un salario de
+{% if salario_monto %}${{ salario_monto }}{% else %}${{ hueco.medio }}{% endif %}{% if
+salario_letras %} ({{ salario_letras }}){% endif %}{% if salario_frase %}
+{{ salario_frase }}{% endif %}, el cual se compromete «LA
 PERSONA EMPLEADORA» a garantizarlo y pagarlo de manera puntual e inmediata, en su
 totalidad y no fraccionado, sin ningún descuento o embargo por concepto de
 alimentos, instrumentos de trabajo, materia prima, deudas u otro concepto.</p>
 
 <p class="clausula"><strong>SEXTA. MODO DE PAGO.</strong> «LAS PARTES» convienen
-en que el pago puede efectuarse en efectivo otorgando «LA PERSONA EMPLEADORA» los
-recibos correspondientes ( {% if modo_pago == 'efectivo' %}X{% endif %} ), por
-cheque ( ) o por depósito o transferencia a la cuenta bancaria
-( {% if modo_pago == 'transferencia' %}X{% endif %} ), previo consentimiento de
-la «PERSONA TRABAJADORA DEL HOGAR».</p>
+en que el pago se efectuará {% if modo_pago in ('efectivo', 'mixto') %}en
+efectivo, otorgando «LA PERSONA EMPLEADORA» los recibos correspondientes{% if
+modo_pago == 'mixto' %}, o por depósito o transferencia a la cuenta bancaria{%
+endif %}{% elif modo_pago == 'transferencia' %}por depósito o transferencia a
+la cuenta bancaria{% else %}{{ hueco.largo }}{% endif %}, previo consentimiento
+de la «PERSONA TRABAJADORA DEL HOGAR».</p>
 
 <p class="clausula"><strong>SÉPTIMA. JORNADA Y HORARIO.</strong> «LAS PARTES»
 establecen como jornada de las {{ hora_entrada or hueco.medio }} a las {{ hora_salida or hueco.medio }} horas
-los días {{ dias_texto or hueco.largo }}<sup>2</sup>. Además, gozará
+{{ dias_frase or 'los días ' ~ hueco.largo }}. Además, gozará
 del disfrute de los días de descanso obligatorio previstos en el artículo 74 de
 la LFT y en caso de que «LA PERSONA TRABAJADORA DEL HOGAR» labore el día de su
 descanso o en días de descanso obligatorio, «LA PERSONA EMPLEADORA» le pagará el
@@ -149,9 +166,8 @@ acuerdo entre las partes podrá acordarse la acumulación de los medios días en
 periodos de dos semanas, pero habrá que disfrutarse de un día completo de
 descanso en cada semana.</p>
 
-<p>«LAS PARTES» convienen que los días y horarios de descanso son los
-siguientes: {% if dias_descanso %}{{ dias_descanso }}{% else
-%}{{ hueco.largo }}{% endif %}.</p>
+<p>«LAS PARTES» convienen que {{ descanso_planta or 'los días de descanso son '
+~ hueco.largo }}.</p>
 
 <p>«LA PERSONA TRABAJADORA DEL HOGAR» disfrutará de un
 desayuno, una comida y una cena, alimentos que deberán ser higiénicos,
@@ -166,8 +182,9 @@ anticipación o cuando sea por casos de fuerza mayor lo hará de forma inmediata
 En todo caso no le será cubierto el pago del día que no acudió, salvo pacto en
 contrario. En caso de que «LA PERSONA EMPLEADORA» no requiera el servicio pactado
 por causa de fuerza mayor grave, deberá avisar al menos con 24 horas de
-anticipación a «LA PERSONA TRABAJADORA DEL HOGAR» y a menos que no exista dicha
-circunstancia, deberá cubrir el salario íntegro de ese día.</p>
+anticipación a «LA PERSONA TRABAJADORA DEL HOGAR». Cuando «LA PERSONA
+EMPLEADORA» no requiera el servicio pactado, salvo que se trate de esa causa de
+fuerza mayor, deberá cubrir el salario íntegro de ese día.</p>
 
 <p>«LA PERSONA EMPLEADORA», dará tres días hábiles de permiso con goce de sueldo
 a «LA PERSONA TRABAJADORA DEL HOGAR» en caso de fallecimiento de un familiar de
@@ -228,7 +245,8 @@ por mala calidad o defectuosidad de fabricación que sufran estos, no teniendo
 ninguna responsabilidad «LA PERSONA TRABAJADORA DEL HOGAR», aun cuando «LA PERSONA
 EMPLEADORA» la haya comisionado a la misma en su adquisición. Y en caso de que «LA
 PERSONA EMPLEADORA» requiera que «LA PERSONA TRABAJADORA DEL HOGAR» utilice
-uniforme o ropa de trabajo, el costo de estos quedará a cargo de esta, y el mismo
+uniforme o ropa de trabajo, el costo de estos quedará a cargo de «LA PERSONA
+EMPLEADORA», y el mismo
 debe ser digno, cómodo y apto para las actividades a realizar. En todo caso, la
 obligación de vestirlo se reduce a la jornada de trabajo.</p>
 
@@ -251,10 +269,16 @@ deberá desglosarse la cantidad que se entregue a «LA PERSONA TRABAJADORA DEL
 HOGAR» por concepto de prestaciones. En caso de no llegar a un convenio, las
 partes podrán acudir ante el Centro de Conciliación/Tribunal Laboral competente.</p>
 
+<div class="notas">
+  <p><sup>1</sup> Es el trabajo que se realiza de manera permanente en
+  casa-habitación, de acuerdo al artículo 331 de la LFT.</p>
+</div>
+
+<div class="cierre">
 <p class="firma">Leído el presente contrato por «LAS PARTES» y sabedoras de su
 alcance y consecuencias jurídicas, lo ratifican y firman al margen y al calce, por
-duplicado, en la ciudad de {{ ciudad_firma or hueco.largo }} a los {{ firma_dia }} días del mes
-de {{ firma_mes }} del año {{ firma_anio }}.</p>
+duplicado, en {{ lugar_firma }}, el día {{ firma_dia }} de {{ firma_mes }} de
+{{ firma_anio }}.</p>
 
 <table class="firmas-tabla">
   <tr>
@@ -267,11 +291,6 @@ de {{ firma_mes }} del año {{ firma_anio }}.</p>
     </td>
   </tr>
 </table>
-
-<div class="notas">
-  <p><sup>1</sup> Es el trabajo que se realiza de manera permanente en
-  casa-habitación, de acuerdo al artículo 331 de la LFT.</p>
-  <p><sup>2</sup> Seleccionar máximo 6 días de trabajo.</p>
 </div>
 
 </body>

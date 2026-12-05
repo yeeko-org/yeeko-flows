@@ -23,7 +23,7 @@ from projects.caceh.derivados import texto_fecha
 from projects.caceh.flow_driver import FlowDriver, gemini_fake, media_offline
 from projects.caceh.pdf import (
     HUECO_CORTO, HUECO_MEDIO, build_html, render_planta)
-from projects.caceh.seed.textos import NO_ENTENDI_DATO
+from projects.caceh.seed.textos import CACEH_CHAT_URL, NO_ENTENDI_DATO
 from projects.caceh.tests.seed_titles import title_of
 from services.behavior.open_question import FIRST_RECAP_HINT
 
@@ -222,11 +222,15 @@ class CapturaTest(TestCase):
             "col. Juárez, C.P. 06600, Cuauhtémoc, Ciudad de México."))
         self.assertEqual(d.at_piece(), "d_actividades")
 
+        # $200 diarios contra los $450 de lavado: el aviso sale sin botones
+        # y el resumen llega en el mismo envío.
         d.submit_form(["limpieza_general", "lavado_planchado"])
-        self.assertEqual(d.at_piece(), "d_sugerencia")
-        d.press(title_of("d_sugerencia", "d_contacto"))
         texts = d.bot_texts()
-        self.assertIn("alguien de CACEH te va a escribir", texts[0])
+        self.assertEqual(texts[0], (
+            "El pago que me contaste es menor a lo que CACEH sugiere para "
+            "esas actividades: $450 al día (arriba te mandé la tabla). 📊"
+            "\n\nSi quieres hablar con una asesora de CACEH para definir un "
+            f"sueldo más justo, escríbele aquí: {CACEH_CHAT_URL}"))
         self.assertTrue(texts[1].startswith("Esto es lo que tengo."))
         self.assertEqual(d.at_piece(), "e_resumen")
 
@@ -239,7 +243,7 @@ class CapturaTest(TestCase):
         with patch("projects.caceh.behaviors.genera_pdf.render_planta",
                    side_effect=_spy):
             d.tap(title_of("e_resumen", "e_genera_pdf"))
-        self.assertEqual(d.at_piece(), "e_despedida")
+        self.assertEqual(d.at_piece(), "e_seguro_social")
         html = build_html(rendered[0], "planta")
         segunda = html.split("SEGUNDA. DE LA DURACIÓN")[1].split(
             "TERCERA")[0]
@@ -248,7 +252,8 @@ class CapturaTest(TestCase):
                          [HUECO_CORTO, HUECO_MEDIO, HUECO_MEDIO])
         declaraciones = html.split("Declara «LA PERSONA EMPLEADORA»")[1]
         self.assertNotIn("___", declaraciones.split("C)</strong>")[0])
-        self.assertIn("$200.00", html)
+        # El pago tal como se pactó, no su equivalente diario ($200).
+        self.assertIn("$1,000.00", html)
 
     def test_15_especializada_fija_el_sugerido_y_sale_en_la_cuarta(self):
         d = self._trabajadora_hasta_jornada("5215500000151")
@@ -265,8 +270,7 @@ class CapturaTest(TestCase):
                          ["lavado_planchado", "ama_llaves"])
         self.assertEqual(extras.get("salario_sugerido"), "800")
         self.assertEqual(extras.get("salario_bajo"), "si")
-        self.assertEqual(d.at_piece(), "d_sugerencia")
-        d.press(title_of("d_sugerencia", "d_contacto"))
+        self.assertIn("$800 al día", d.bot_texts()[0])
         self.assertEqual(d.at_piece(), "e_resumen")
 
         rendered: list[dict] = []

@@ -11,19 +11,9 @@ from django.core.files.base import ContentFile
 from infrastructure.persistent_media.models import Media
 from projects.caceh.behaviors.base import CacehBehaviorBase
 from projects.caceh.derivados import (
-    DIAS_SEMANA, MESES, lista_natural, texto_actividades, texto_dias,
-    texto_minutos)
+    MESES, hoy_mexico, texto_actividades, texto_comidas, texto_minutos,
+    una_actividad)
 from projects.caceh.pdf import render_entrada_salida, render_planta
-
-
-def _dias_descanso(dias_laborables: list) -> str:
-    """Días de la semana no laborables, como texto ('sábado y domingo').
-    Vacío si no hay días capturados (la plantilla imprime la línea en
-    blanco para llenar a mano)."""
-    if not dias_laborables:
-        return ""
-    return lista_natural(
-        [d for d in DIAS_SEMANA if d not in dias_laborables])
 
 
 def _texto_descanso(minutos) -> str:
@@ -71,7 +61,7 @@ class GeneraPdfBehavior(CacehBehaviorBase):
         self._write("pdf_contrato", media.pk)
 
     def _build_datos(self) -> dict:
-        hoy_dia, hoy_mes, hoy_anio = _fecha_partes(date.today())
+        hoy_dia, hoy_mes, hoy_anio = _fecha_partes(hoy_mexico())
         if self._read("es_retroactivo") == "si":
             ini_dia, ini_mes, ini_anio = _fecha_partes(
                 self._read("fecha_inicio"))
@@ -95,25 +85,21 @@ class GeneraPdfBehavior(CacehBehaviorBase):
             "inicio_anio": ini_anio,
             "actividades_texto": texto_actividades(
                 self._read("actividades")),
+            "actividades_una": una_actividad(self._read("actividades")),
+            # El pago tal como se pactó; el diario es solo para el tabulador.
+            "monto_pago": self._read("monto_pago", ""),
             "periodicidad": self._read("pago_periodicidad", ""),
-            "salario_diario": self._read("salario_diario", ""),
             "modo_pago": self._read("modo_pago", ""),
             "hora_entrada": self._read("hora_entrada", ""),
             "hora_salida": self._read("hora_salida", ""),
             "dias": self._read("dias_laborables") or [],
-            "dias_texto": texto_dias(self._read("dias_laborables")),
-            # OCTAVA de planta (versión 2026): días de descanso convenidos,
-            # derivados como complemento de los laborables (el flujo no
-            # pregunta horarios de descanso en planta).
-            "dias_descanso": _dias_descanso(
-                self._read("dias_laborables") or []),
             # Descanso: solo lo captura entrada por salida (OCTAVA); en planta
             # estos quedan vacíos.
             "descanso_texto": _texto_descanso(
                 self._read("descanso_minutos")),
-            "comidas_incluidas": self._read("comidas_incluidas") or [],
-            "ciudad_firma": self._read(
-                "ciudad_firma", self._read("lt_municipio", "")),
+            "comidas_texto": texto_comidas(
+                self._read("comidas_incluidas")),
+            "ciudad_firma": self._read("ciudad_firma", ""),
             "firma_dia": hoy_dia,
             "firma_mes": hoy_mes,
             "firma_anio": hoy_anio,

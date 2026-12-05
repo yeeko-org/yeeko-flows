@@ -1,6 +1,7 @@
 """§A · Entrada: partes y modalidad."""
 from infrastructure.box.models import Piece
 
+from projects.caceh.seed.textos import CACEH_CHAT_URL
 from services.seeder import FlowSeeder
 
 
@@ -76,7 +77,7 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
         "En el trabajo del hogar laboran muchas menores de edad como tú, "
         "pero se requiere una atención especial para crear un contrato "
         "específico. Por favor, escribe a CACEH para recibir atención "
-        "personal."), [
+        f"personal.\n\nEscríbeles aquí: {CACEH_CHAT_URL}"), [
         ("Crear otro contrato", p["e_reinicia"], None),
     ])
 

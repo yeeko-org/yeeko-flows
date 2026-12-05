@@ -2,6 +2,7 @@
 from infrastructure.box.models import Piece
 
 from projects.caceh import tabulador
+from projects.caceh.seed.textos import CACEH_CHAT_URL
 from services.seeder import FlowSeeder
 
 # Flow de lista dependiente (multiselect_dependent_list.flow.json),
@@ -44,44 +45,47 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
         [("si", p["d_sugerencia"])],
         default_dest=p["e_resumen"])
 
-    sdr.buttons(p["d_sugerencia"], (
-        "El pago que me contaste queda abajo del tabulador de CACEH para "
-        "esas actividades: lo sugerido es ${{salario_sugerido}} al día "
-        "(arriba te mandé la tabla). 📊\n\n"
-        "¿Quieres que una asesora de CACEH te contacte para definir un "
-        "sueldo más justo?"), [
-        ("Sí, contactar", p["d_contacto"],
-         {"enviar_contacto_caceh": "si"}),
-        ("Dejarlo así", p["e_resumen"], None),
-    ])
-
-    sdr.msg(p["d_contacto"], (
-        "Va. 💚 En los próximos días alguien de CACEH te va a escribir "
-        "para ayudarles a definir un salario más justo. Sigamos con el "
-        "contrato."))
-    sdr.link(p["d_contacto"], p["e_resumen"])
+    # Solo informa: nada avisa a CACEH, así que el bot no promete contacto;
+    # deja el chat de las asesoras y sigue al resumen.
+    sdr.msg(p["d_sugerencia"], (
+        "El pago que me contaste es menor a lo que CACEH sugiere para esas "
+        "actividades: ${{salario_sugerido}} al día (arriba te mandé la "
+        "tabla). 📊\n\n"
+        "Si quieres hablar con una asesora de CACEH para definir un sueldo "
+        f"más justo, escríbele aquí: {CACEH_CHAT_URL}"))
+    sdr.link(p["d_sugerencia"], p["e_resumen"])
 
     # §E en orden: E5 arma el PDF y deja {{pdf_contrato}}; E6 lo lee para
     # ligar el Media a la constancia y fija flujo_completado; E7 lo envía.
     sdr.behavior_step(p["e_genera_pdf"], "genera_pdf", p["e_registra"])
     sdr.behavior_step(p["e_registra"], "registra_contrato",
                       p["e_entrega_pdf"])
+    # El pie va en el documento mismo: el PDF llega con su instrucción.
+    # Cabe en los 255 caracteres de ParamValue.value.
+    pie_pdf = (
+        "¡Listo! 🎉 Este es el contrato. Imprímanlo dos veces y fírmenlo: "
+        "quien emplea, la persona trabajadora y un testigo. Guarda bien tu "
+        "copia: es tu comprobante. 💚")
     sdr.behavior_step(p["e_entrega_pdf"], "entrega_pdf",
-                      p["e_seguro_social"])
+                      p["e_seguro_social"], params={"caption": pie_pdf})
 
-    # Pieza aparte y antes de la despedida: así la despedida es la última
-    # salida con fragmento y un «Hola» posterior repite solo ella, con su
-    # botón al final de la pantalla (default_text).
+    # La despedida sigue al IMSS solo para la trabajadora de entrada por
+    # salida, que puede tener otras empleadoras y otro contrato que hacer;
+    # los demás terminan aquí. Un texto posterior recibe la despedida en
+    # todos los casos (default_text, con el flujo completo).
     sdr.msg(p["e_seguro_social"], (
-        "Y recuerda: todas las personas trabajadoras del hogar tienen "
-        "derecho a la seguridad social. 🏥\n\n"
-        "La Ley del Seguro Social dice que la persona empleadora es quien "
-        "debe hacer el registro en el IMSS. Aquí se hace: "
+        "Antes de despedirme, un recordatorio de parte de CACEH 💜\n\n"
+        "Todas las personas trabajadoras del hogar tienen derecho a la "
+        "seguridad social. A quien emplea le toca hacer el registro en el "
+        "IMSS; así lo dice la Ley del Seguro Social. Se hace aquí: "
         "https://www.imss.gob.mx/personas-trabajadoras-hogar\n\n"
-        "El seguro social del IMSS incluye consultas, medicinas, pago "
-        "durante una incapacidad, guardería y ahorro para la pensión y la "
-        "vivienda. También cubre a la familia de la persona trabajadora."))
-    sdr.embedded(p["e_seguro_social"], p["e_despedida"])
+        "Con el seguro social hay consultas y medicinas, pago durante una "
+        "incapacidad, guardería y ahorro para la pensión y la vivienda. "
+        "También cubre a la familia.\n\n"
+        "⚖️ Si quieres conocer más sobre los derechos laborales de las "
+        "personas trabajadoras del hogar, entra a caceh.org.mx"))
+    sdr.link(p["e_seguro_social"], p["e_despedida"], when={
+        "operador": "trabajadora", "tipo_contrato": "entrada_salida"})
 
     # La fecha y el descanso salen solo cuando aplican: sus derivados se
     # borran si no, y el motor omite el renglón con sus variables vacías.
@@ -93,7 +97,8 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
         "🗓️ {{jornada_texto}}\n"
         "☕ Descanso de {{descanso_texto}}\n"
         "🏠 {{lt_texto}}\n"
-        "💵 ${{monto_texto}} {{frase_periodicidad}}, pago en {{modo_pago}}\n"
+        "💵 ${{monto_texto}} {{frase_periodicidad}}, pago en "
+        "{{modo_pago_texto}}\n"
         "🖊️ Se firma en {{ciudad_firma}}, con fecha de hoy"), [
         ("Todo correcto", p["e_genera_pdf"], None),
         ("Corregir algo", p["e_corrige"], None),
@@ -134,10 +139,7 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
         params={"silencioso": "si"})
 
     sdr.buttons(p["e_despedida"], (
-        "Imprímanlo dos veces y fírmenlo: quien emplea, la persona "
-        "trabajadora y un testigo. Guarda bien tu copia: es tu "
-        "comprobante. 💚\n\n"
-        "Si necesitas otro contrato, con otra persona, aquí sigo."), [
+        "Si necesitas hacer un nuevo contrato, con gusto puedo ayudarte"), [
         ("Crear otro contrato", p["e_reinicia"], None),
     ])
 

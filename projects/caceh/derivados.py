@@ -36,6 +36,30 @@ DIAS_SEMANA = [
     "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
 ]
 
+# Lo que el PDF imprime en lugar de un dato obligatorio que el bot pidió y
+# no logró entender, para escribirlo a mano. Lo opcional que falta se omite.
+# Cada hueco mide según lo que se escribe ahí: un número de casa o un día
+# caben en uno corto; una calle o una colonia piden uno largo.
+HUECO_CORTO = "______"
+HUECO_MEDIO = "____________"
+HUECO_LARGO = "________________________"
+
+# Cómo la persona dice que la casa no tiene número; el contrato lo escribe
+# con todas sus letras.
+SIN_NUMERO = {"s/n", "sn", "s/n.", "sin numero", "sin número"}
+
+# En el orden del día, con su artículo para la OCTAVA de entrada por salida.
+COMIDAS_CON_ARTICULO = {
+    "desayuno": "el desayuno", "comida": "la comida", "cena": "la cena",
+}
+
+# Lo que sigue a «pago en» en el resumen.
+TEXTO_MODO_PAGO = {
+    "efectivo": "efectivo",
+    "transferencia": "transferencia",
+    "mixto": "efectivo o por transferencia",
+}
+
 # Semanas promedio por mes (52/12 ≈ 4.333) para prorratear el pago mensual.
 # TODO confirmar con CACEH: el spec solo fijó diaria/semanal/quincenal.
 SEMANAS_POR_MES = 52 / 12
@@ -108,6 +132,39 @@ def texto_dias(dias) -> Optional[str]:
     return lista_natural(orden)
 
 
+def frase_dias(dias) -> Optional[str]:
+    """La SÉPTIMA: 'los días de lunes a viernes', 'los días lunes y
+    martes'; con un solo día, 'los jueves' / 'los sábados'."""
+    texto = texto_dias(dias)
+    if not texto:
+        return None
+    if len([d for d in DIAS_SEMANA if d in dias]) == 1:
+        # Lunes a viernes no cambian en plural; sábado y domingo sí.
+        return f"los {texto if texto.endswith('s') else texto + 's'}"
+    return f"los días {texto}"
+
+
+def frase_descanso_planta(dias_laborables) -> Optional[str]:
+    """La OCTAVA de planta: los días que no se trabaja, con su artículo.
+    None sin días capturados (la plantilla deja el hueco)."""
+    if not dias_laborables:
+        return None
+    libres = [f"el {d}" for d in DIAS_SEMANA if d not in dias_laborables]
+    if not libres:
+        return None
+    if len(libres) == 1:
+        return f"el día de descanso es {libres[0]}"
+    return f"los días de descanso son {lista_natural(libres)}"
+
+
+def una_actividad(actividades) -> bool:
+    """Si la CUARTA habla de una sola labor. Una especializada sola no
+    cuenta: se imprime dentro de «actividades especializadas (…)»."""
+    elegidas = [a for a in tabulador.TITULOS if a in set(actividades or [])]
+    return (len(elegidas) == 1
+            and elegidas[0] not in tabulador.IDS_ESPECIALIZADAS)
+
+
 def texto_actividades(actividades) -> Optional[str]:
     """Las actividades elegidas por su título del formulario, en minúscula
     porque van dentro de la CUARTA, y en el orden del formulario, no en el
@@ -133,6 +190,19 @@ def texto_actividades(actividades) -> Optional[str]:
         principales.append(
             f"actividades especializadas ({'; '.join(especializadas)})")
     return "; ".join(principales) or None
+
+
+def texto_comidas(comidas) -> Optional[str]:
+    """'la comida' / 'el desayuno y la comida' / 'el desayuno, la comida y
+    la cena', en el orden del día y no en el que se dijeron."""
+    elegidas = set(comidas or [])
+    return lista_natural([
+        frase for comida, frase in COMIDAS_CON_ARTICULO.items()
+        if comida in elegidas]) or None
+
+
+def texto_modo_pago(modo_pago: Optional[str]) -> Optional[str]:
+    return TEXTO_MODO_PAGO.get(modo_pago or "")
 
 
 def texto_minutos(minutos) -> str:
@@ -183,6 +253,57 @@ def texto_domicilio(data: dict) -> Optional[str]:
         if data.get(key):
             partes.append(str(data[key]))
     return ", ".join(partes)
+
+
+def _limpio(data: dict, key: str) -> str:
+    return str(data.get(key) or "").strip()
+
+
+def numero_exterior(valor: str) -> str:
+    """'100' -> 'número 100'; 's/n' -> 'sin número'; lo demás ('Mz 3 Lt
+    12') tal como la persona lo dijo, sin la etiqueta que no le queda."""
+    if valor.lower() in SIN_NUMERO:
+        return "sin número"
+    if valor[:1].isdigit():
+        return f"número {valor}"
+    return valor
+
+
+def domicilio_contrato(data: dict) -> str:
+    """La declaración II.B en prosa: 'Av. Reforma número 100, colonia
+    Juárez, C.P. 06600, Cuauhtémoc, Ciudad de México'. El interior y el
+    código postal salen solo si se capturaron; lo obligatorio que falta
+    deja su hueco."""
+    calle = _limpio(data, "lt_calle") or HUECO_LARGO
+    ext = _limpio(data, "lt_ext")
+    primera = (f"{calle} {numero_exterior(ext)}" if ext
+               else f"{calle} número {HUECO_CORTO}")
+    partes = [primera]
+    if _limpio(data, "lt_int"):
+        partes.append(f"interior {_limpio(data, 'lt_int')}")
+    partes.append(f"colonia {_limpio(data, 'lt_colonia') or HUECO_LARGO}")
+    if _limpio(data, "lt_cp"):
+        partes.append(f"C.P. {_limpio(data, 'lt_cp')}")
+    partes.append(_limpio(data, "lt_municipio") or HUECO_LARGO)
+    partes.append(_limpio(data, "lt_estado") or HUECO_LARGO)
+    return ", ".join(partes)
+
+
+def lugar_firma(data: dict) -> str:
+    """Dónde se firma. ciudad_firma nace como copia del municipio; si la
+    persona dio otro lugar al corregir, va ese tal cual. Si no, el
+    municipio con su estado ('Cuauhtémoc, Ciudad de México'): un
+    municipio o una alcaldía no siempre es una ciudad."""
+    ciudad = _limpio(data, "ciudad_firma")
+    municipio = _limpio(data, "lt_municipio")
+    if ciudad and ciudad.casefold() != municipio.casefold():
+        return ciudad
+    if not municipio:
+        return HUECO_LARGO
+    estado = _limpio(data, "lt_estado")
+    if estado and estado.casefold() != municipio.casefold():
+        return f"{municipio}, {estado}"
+    return municipio
 
 
 def parse_fecha(valor) -> Optional[date]:
@@ -241,7 +362,7 @@ def veredicto_tabulador(actividades, diario) -> tuple[float, Optional[bool]]:
 def _salario(extras: dict) -> dict:
     """Salario diario y, si ya se eligieron actividades, el veredicto del
     tabulador en silencio: tras una corrección se regresa a lo pendiente,
-    no al aviso de D7, que quedaría sin sus botones."""
+    no al aviso de D7."""
     dias = extras.get("dias_laborables") or []
     diario = salario_diario(
         extras.get("monto_pago"), extras.get("pago_periodicidad"),
@@ -270,6 +391,10 @@ def textos_pago(extras: dict) -> dict:
     }
 
 
+def textos_modo_pago(extras: dict) -> dict:
+    return {"modo_pago_texto": texto_modo_pago(extras.get("modo_pago"))}
+
+
 def textos_descanso(extras: dict) -> dict:
     # Solo aplica en entrada por salida: un descanso capturado antes de
     # cambiar a planta (un botón viejo de §A) no debe llegar al resumen.
@@ -292,8 +417,8 @@ def textos_fecha(extras: dict) -> dict:
 
 # Lo que corrige_por_ia (E4) recalcula tras escribir: los mismos textos que
 # imprimen los recaps y el resumen.
-TEXTOS = (textos_jornada, textos_pago, textos_descanso, textos_domicilio,
-          textos_fecha)
+TEXTOS = (textos_jornada, textos_pago, textos_modo_pago, textos_descanso,
+          textos_domicilio, textos_fecha)
 
 
 @register_derivation("jornada")

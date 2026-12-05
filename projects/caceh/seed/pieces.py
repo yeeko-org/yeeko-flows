@@ -65,7 +65,6 @@ PIECES = [
     ("d", "d_calcula_tabulador", "D5 ⚙️ calcula_tabulador", "content"),
     ("d", "d_checa_salario", "D6 bifurca salario_bajo", _D),
     ("d", "d_sugerencia", "D7 sugerencia suave", "content"),
-    ("d", "d_contacto", "D8 contacto próximo (rama contactar)", "content"),
     # §E
     ("e", "e_resumen", "E3 resumen final", "content"),
     ("e", "e_corrige", "E4 corrige (captura libre)", "content"),

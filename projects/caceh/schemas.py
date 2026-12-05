@@ -190,8 +190,8 @@ DESCANSO_MINIMO = (
     "escribe cuánto tiempo de descanso habrá.")
 
 
-# La OCTAVA de entrada por salida marca las casillas comparando estos tres
-# textos exactos; cualquier sinónimo («almuerzo») saldría sin marcar.
+# La OCTAVA de entrada por salida nombra solo estos tres textos exactos;
+# cualquier sinónimo («almuerzo») no saldría en el contrato.
 Comida = Literal["desayuno", "comida", "cena"]
 
 
@@ -370,7 +370,8 @@ CORRECCION_PROMPT = (
     "persona da solo un monto sin periodo, cambia solo monto_pago y deja "
     "pago_periodicidad en null: se conserva la guardada, no preguntes. "
     "salario_diario es solo contexto, no se corrige; se recalcula.\n"
-    "- modo_pago: 'efectivo' o 'transferencia'.\n"
+    "- modo_pago: 'efectivo', 'transferencia' o 'mixto' (a veces en "
+    "efectivo y a veces por transferencia).\n"
     "- hora_entrada y hora_salida en formato '8:00' / '16:00'. "
     "dias_laborables: lista completa de días en minúscula y con acento "
     "('lunes','miércoles','sábado'); máximo 6.\n"
@@ -421,7 +422,8 @@ class Correccion(BaseModel):
     monto_pago: Optional[int] = None
     pago_periodicidad: Optional[
         Literal["diaria", "semanal", "quincenal", "mensual"]] = None
-    modo_pago: Optional[Literal["efectivo", "transferencia"]] = None
+    modo_pago: Optional[
+        Literal["efectivo", "transferencia", "mixto"]] = None
     descanso_minutos: Optional[int] = None
     comidas_incluidas: Optional[list[Comida]] = None
     fecha_dia: Optional[int] = None

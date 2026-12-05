@@ -154,7 +154,7 @@ class FlowE2ETest(TestCase):
         with patch("projects.caceh.behaviors.genera_pdf.render_planta",
                    side_effect=_spy):
             d.tap(title_of("e_resumen", "e_genera_pdf"))
-        self.assertEqual(d.at_piece(), "e_despedida")
+        self.assertEqual(d.at_piece(), "e_seguro_social")
 
         # La CUARTA imprime solo las actividades elegidas en el multiselect,
         # por su título del formulario.
@@ -184,10 +184,14 @@ class FlowE2ETest(TestCase):
         self._jornada_pago_lugar_hasta_resumen()
 
         d.tap(title_of("e_resumen", "e_genera_pdf"))
-        self.assertEqual(d.at_piece(), "e_despedida")
+        self.assertEqual(d.at_piece(), "e_seguro_social")
         self.assertEqual(d.extras().get("flujo_completado"), "completo")
         self.assertEqual(Contract.objects.count(), 1)
 
+        # La empleadora termina en el recordatorio del IMSS; un mensaje
+        # posterior le trae la despedida con su botón.
+        d.send("Hola")
+        self.assertEqual(d.at_piece(), "e_despedida")
         # E10: el botón de la despedida borra los datos del contrato y
         # devuelve a la persona al saludo, lista para empezar otro.
         d.tap(title_of("e_despedida", "e_reinicia"))
