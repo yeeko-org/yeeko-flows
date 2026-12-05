@@ -74,8 +74,8 @@ class WhatsAppRequest(RequestAbc):
             # example contact:
             # {
             # "profile": {
-            #   "name": "Lucian Vash", 
-            #   "phone": "5215513375592", 
+            #   "name": "Persona de Prueba", 
+            #   "phone": "5215500000000", 
             #   "user_field_filter": "phone"
             # }
             # Los webhooks de `statuses` traen contacts sin `profile`.
