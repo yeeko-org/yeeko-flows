@@ -13,7 +13,8 @@ from weasyprint import HTML
 
 from projects.caceh.derivados import (
     HUECO_CORTO, HUECO_LARGO, HUECO_MEDIO, domicilio_contrato,
-    frase_descanso_planta, frase_dias, frase_periodicidad, lugar_firma)
+    frase_descanso_planta, frase_dias, frase_periodicidad, hora_con_articulo,
+    lugar_firma)
 
 _TEMPLATES_DIR = Path(__file__).parent / "templates" / "caceh"
 HUECOS = {"corto": HUECO_CORTO, "medio": HUECO_MEDIO, "largo": HUECO_LARGO}
@@ -87,6 +88,8 @@ def build_html(datos: dict, tipo_contrato: str = "planta") -> str:
              "salario_frase": frase_periodicidad(datos.get("periodicidad")),
              "domicilio_texto": domicilio_contrato(datos),
              "lugar_firma": lugar_firma(datos),
+             "entrada_frase": hora_con_articulo(datos.get("hora_entrada")),
+             "salida_frase": hora_con_articulo(datos.get("hora_salida")),
              "dias_frase": frase_dias(dias),
              "descanso_planta": frase_descanso_planta(dias)}
     return Template(tpl).render(**datos)

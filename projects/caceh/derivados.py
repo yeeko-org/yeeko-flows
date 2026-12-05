@@ -53,11 +53,12 @@ COMIDAS_CON_ARTICULO = {
     "desayuno": "el desayuno", "comida": "la comida", "cena": "la cena",
 }
 
-# Lo que sigue a «pago en» en el resumen.
+# Lo que sigue a «pago» en el resumen, con su preposición: cada modo
+# lleva la suya («en efectivo», «por transferencia»).
 TEXTO_MODO_PAGO = {
-    "efectivo": "efectivo",
-    "transferencia": "transferencia",
-    "mixto": "efectivo o por transferencia",
+    "efectivo": "en efectivo",
+    "transferencia": "por transferencia",
+    "mixto": "en efectivo o por transferencia",
 }
 
 # Semanas promedio por mes (52/12 ≈ 4.333) para prorratear el pago mensual.
@@ -108,6 +109,19 @@ def texto_hora(hora: Optional[str]) -> Optional[str]:
     if t.minute:
         return f"{hora12}:{t.minute:02d}{sufijo}"
     return f"{hora12}{sufijo}"
+
+
+def hora_con_articulo(hora: Optional[str]) -> Optional[str]:
+    """'8:00' -> 'las 8:00'; '1:00' y '1:30' -> 'la 1:00', 'la 1:30':
+    la una es singular. La hora va como se capturó, en 24 horas."""
+    if not hora:
+        return None
+    hora = str(hora).strip()
+    try:
+        es_la_una = datetime.strptime(hora, "%H:%M").hour == 1
+    except ValueError:
+        es_la_una = False
+    return f"{'la' if es_la_una else 'las'} {hora}"
 
 
 def texto_jornada(dias, entrada, salida) -> Optional[str]:
@@ -169,8 +183,7 @@ def texto_actividades(actividades) -> Optional[str]:
     """Las actividades elegidas por su título del formulario, en minúscula
     porque van dentro de la CUARTA, y en el orden del formulario, no en el
     que se marcaron; las especializadas, agrupadas al final. Un id que no
-    es del tabulador (un labor_N de una sesión anterior al cambio de
-    catálogo) se ignora.
+    es del tabulador se ignora.
 
     Se separan con «; » y sin conjunción antes de la última: varios
     títulos llevan su propia «y», «e» u «o» («lavado y planchado») y con

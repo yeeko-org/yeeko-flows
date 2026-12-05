@@ -25,10 +25,7 @@ IMAGENES = {
 }
 
 # (id, título ≤30 chars ─ límite de CheckboxGroup ─, description ≤300
-# chars o None, salario diario del nivel). Una sesión en curso puede traer
-# en sus extras ids de un catálogo anterior (labor_N): ninguno de estos
-# debe coincidir con ellos, para que se ignoren y no cuenten como otra
-# actividad.
+# chars o None, salario diario del nivel).
 # Tres salarios son provisionales: CACEH no dio monto para alta cocina,
 # cuidado de casa o fincas ni mantenimiento; llevan el nivel más alto
 # hasta que conteste.

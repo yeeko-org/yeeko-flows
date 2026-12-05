@@ -21,14 +21,14 @@ def wa_form_reply_data(flow_token: str, selection: list) -> dict:
                             },
                             "contacts": [
                                 {
-                                    "wa_id": "5215549468438",
+                                    "wa_id": "5215500000000",
                                     "profile": {"name": "Ricardo Sanginés"},
                                 }
                             ],
                             "messages": [
                                 {
                                     "id": "wamid.WAFORMTEST123",
-                                    "from": "5215549468438",
+                                    "from": "5215500000000",
                                     "timestamp": "1702960757",
                                     "type": "interactive",
                                     "interactive": {

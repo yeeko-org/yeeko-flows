@@ -1,11 +1,12 @@
-from test.fixtures.whatsapp_started_data import started_data
-from services.request.message_model import TextMessage
-from interface.whatsapp.request import WhatsAppRequest
-from infrastructure.service.models import ApiRecord, Platform
+import gc
+
 from django.test import TestCase
-import json
-from interface.whatsapp.response import WhatsAppResponse
+
 from services.manager_flow import ManagerFlow
+from test.fixtures.whatsapp_started_data import started_data
+from test.interface.whatsapp.no_send import (
+    WhatsAppRequestNoSend, WhatsAppResponseNoSend
+)
 
 
 class WhatsAppManagerFlowTest(TestCase):
@@ -14,12 +15,17 @@ class WhatsAppManagerFlowTest(TestCase):
     def setUp(self):
         self.raw_data = started_data
 
+    def tearDown(self):
+        # ApiRecord.__del__ saves on GC; collect while this test's
+        # transaction is still open.
+        gc.collect()
+
     def test_record_request(self):
 
         manager_flow = ManagerFlow(
             self.raw_data,
-            request_class=WhatsAppRequest,
-            response_class=WhatsAppResponse
+            request_class=WhatsAppRequestNoSend,
+            response_class=WhatsAppResponseNoSend
         )
         manager_flow()
 

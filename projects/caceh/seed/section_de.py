@@ -20,7 +20,7 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
     sdr.wa_form_step(
         p["d_actividades"], p["d_check_tabulador"],
         flow_id=FLOW_ID_DESC,
-        body="¿Cuáles actividades realiza la persona trabajadora? 🧹",
+        body="¿Cuáles actividades realiza la persona trabajadora?",
         extra="actividades", min=1,
         options=tabulador.opciones(),
         label="¿Cuáles actividades realiza?",
@@ -64,8 +64,8 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
     # Cabe en los 255 caracteres de ParamValue.value.
     pie_pdf = (
         "¡Listo! 🎉 Este es el contrato. Imprímanlo dos veces y fírmenlo: "
-        "quien emplea, la persona trabajadora y un testigo. Guarda bien tu "
-        "copia: es tu comprobante. 💚")
+        "quien emplea, la persona trabajadora y una persona testigo. Guarda "
+        "bien tu copia: es tu comprobante. 💚")
     sdr.behavior_step(p["e_entrega_pdf"], "entrega_pdf",
                       p["e_seguro_social"], params={"caption": pie_pdf})
 
@@ -74,7 +74,7 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
     # los demás terminan aquí. Un texto posterior recibe la despedida en
     # todos los casos (default_text, con el flujo completo).
     sdr.msg(p["e_seguro_social"], (
-        "Antes de despedirme, un recordatorio de parte de CACEH 💜\n\n"
+        "Un recordatorio de parte de CACEH 💜\n\n"
         "Todas las personas trabajadoras del hogar tienen derecho a la "
         "seguridad social. A quien emplea le toca hacer el registro en el "
         "IMSS; así lo dice la Ley del Seguro Social. Se hace aquí: "
@@ -97,7 +97,7 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
         "🗓️ {{jornada_texto}}\n"
         "☕ Descanso de {{descanso_texto}}\n"
         "🏠 {{lt_texto}}\n"
-        "💵 ${{monto_texto}} {{frase_periodicidad}}, pago en "
+        "💵 ${{monto_texto}} {{frase_periodicidad}}, pago "
         "{{modo_pago_texto}}\n"
         "🖊️ Se firma en {{ciudad_firma}}, con fecha de hoy"), [
         ("Todo correcto", p["e_genera_pdf"], None),
@@ -139,7 +139,7 @@ def wire(sdr: FlowSeeder, p: dict[str, Piece]) -> None:
         params={"silencioso": "si"})
 
     sdr.buttons(p["e_despedida"], (
-        "Si necesitas hacer un nuevo contrato, con gusto puedo ayudarte"), [
+        "Si necesitas hacer un nuevo contrato, con gusto puedo ayudarte."), [
         ("Crear otro contrato", p["e_reinicia"], None),
     ])
 

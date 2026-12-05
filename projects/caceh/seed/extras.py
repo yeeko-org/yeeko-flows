@@ -40,7 +40,6 @@ EXTRAS = [
     ("tabulador_activo", None),
     ("salario_sugerido", None),       # calcula_tabulador (D5): max de items
     ("salario_bajo", None),           # calcula_tabulador (D5) -> "si"/"no"
-    ("enviar_contacto_caceh", None),  # sin uso; el seeder no poda variables
     ("respuesta_correccion", None),   # captura E4 (texto libre)
     ("correccion_destino", None),     # corrige_por_ia -> resumen|actividades
     ("_hist_correccion", "json"),     # historial transitorio de E4

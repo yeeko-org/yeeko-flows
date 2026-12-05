@@ -282,12 +282,24 @@ class Fecha(BaseModel):
         return self
 
 
+# Los nombres llegan al contrato tal como salen de aquí: la mayúscula se
+# arregla en la extracción, pero las letras y los acentos son de la persona
+# (hay nombres y apellidos que se escriben sin acento a propósito).
+_MAYUSCULAS_NOMBRE = (
+    "Escribe cada nombre y cada apellido con mayúscula inicial y lo demás "
+    "en minúscula ('maricela campos HERMOSA' -> 'Maricela Campos "
+    "Hermosa'); las partículas de, del, de la, de los, de las, y, e van en "
+    "minúscula ('maría de la luz' -> 'María de la Luz'). Fuera de eso no "
+    "agregues, quites ni cambies ninguna letra ni ningún acento: 'Maria' "
+    "sin acento se queda sin acento.")
+
+
 def _nombre_prompt(quien: str) -> str:
     return _PREAMBULO + (
         f"Esquema nombre: el nombre completo de {quien}.\n"
         "- Separa el nombre de pila (puede ser compuesto: 'María José') del "
-        "apellido paterno y el materno. Respeta mayúsculas y acentos tal "
-        "como los escriba.\n"
+        "apellido paterno y el materno.\n"
+        f"- {_MAYUSCULAS_NOMBRE}\n"
         "- Si solo escribe un apellido, deja el otro en null; no lo "
         "inventes.\n"
         "- ia_pregunta: déjalo vacío; la pregunta la arma el sistema.\n"
@@ -360,6 +372,8 @@ CORRECCION_PROMPT = (
     "Reglas:\n"
     "- Deja en null todo campo que la persona NO pidió cambiar. Nunca "
     "repitas el valor actual ni inventes datos.\n"
+    "- trab_nombre_completo y empl_nombre_completo: el nombre completo "
+    f"corregido. {_MAYUSCULAS_NOMBRE}\n"
     "- Si identificaste al menos un cambio claro, pon ia_completed='si' y "
     "deja ia_pregunta vacío.\n"
     "- Si no entiendes qué quiere cambiar, o dice qué está mal pero no cómo "

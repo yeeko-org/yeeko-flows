@@ -55,7 +55,7 @@ botones o destinos conserva el PK.
 | ⚙️ mini-función | `behavior_step(piece, behavior, dest, generic=, params=)` | pieza `content`: fragment behavior (order 0) + embedded de auto-avance (order 1) |
 | ☑️ FormWa | `wa_form_step(piece, dest, options=, flow_id=, …)` | SIN auto-avance: espera el submit; avanza por `dest_piece_pk`. Publicación del Flow: skill `whatsapp-flows` |
 | 🧩 sub-flujo / auto-avance | `embedded(piece, dest)` | renderiza `dest` en línea |
-| pass-through | `link(origin, dest)` | pieza `destinations` que pasa de largo |
+| pass-through / «siguiente» | `link(origin, dest, when=)` | el «siguiente» de la pieza: una `destinations` pasa de largo y una de contenido que no espera nada lo sigue al mostrarse. `when={extra: valor}` lo vuelve condicional (todas las condiciones deben cumplirse); si no se cumple, la pieza termina ahí |
 | `{{var}}` | `declare_extras(pairs, classify)` | pairs: `[(nombre, formato\|None)]` |
 | entrada | `wire_global_start(piece)` | apunta el `start` global (space NULL) |
 | cierre | `finalize()` | **obligatorio al final**: poda + stats; conectividad aparte con `seeder.audit.connectivity(pieces, "pieza_inicial")` |
@@ -105,6 +105,11 @@ canónica; el .md de diseño, si existe, lo describe. No crear un `copy.py`
 - **No sourcear `config/.env`** antes de `manage.py` (CRLF rompe
   `TIME_ZONE`); los tests e2e con Gemini real sí necesitan
   `GEMINI_API_KEY` en el entorno (ver docstring de `test_flow_e2e.py`).
+- **La poda no alcanza a las variables**: `finalize()` poda piezas,
+  capturas, fragments, replies y destinos; un `Extra` que sale de
+  `EXTRAS` se queda en la BD con sus valores. Quitarlo de verdad es un
+  borrado a mano, en orden por sus llaves foráneas (una es diferida y
+  truena hasta el `COMMIT`); dejarlo declarado y sin uso no cuesta nada.
 - **Correr dos veces** tras cambiar un seed: la segunda corrida debe dar
   `creados=0 podados=0`; si no, hay una clave natural inestable (típico:
   `order` calculado distinto entre corridas).

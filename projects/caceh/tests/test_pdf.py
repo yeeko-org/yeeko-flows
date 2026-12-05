@@ -4,6 +4,8 @@ genera_pdf escribe pdf_contrato. Sin red (Media mockeada) ni IA.
 Correr: .venv/bin/python manage.py test projects.caceh
 """
 import re
+from contextlib import ExitStack
+from datetime import date, datetime, timezone
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -12,6 +14,7 @@ from projects.caceh.behaviors.entrega_pdf import EntregaPdfBehavior
 from projects.caceh.behaviors.genera_pdf import (
     GeneraPdfBehavior, _texto_descanso)
 from projects.caceh.derivados import (
+    HUECO_CORTO, domicilio_contrato, frase_dias, lugar_firma,
     texto_actividades, texto_comidas, texto_dias)
 from projects.caceh.pdf import (
     HUECO_LARGO, HUECO_MEDIO, build_html, render_entrada_salida,
@@ -126,6 +129,10 @@ class MontoEnLetrasTestCase(CacehBehaviorTestBase):
              "1,250.75"),
             (1, "un peso 00/100 M.N.", "1.00"),
             (21, "veintiún pesos 00/100 M.N.", "21.00"),
+            (101, "ciento un pesos 00/100 M.N.", "101.00"),
+            (21000, "veintiún mil pesos 00/100 M.N.", "21,000.00"),
+            (201000, "doscientos un mil pesos 00/100 M.N.", "201,000.00"),
+            (1000000, "un millón de pesos 00/100 M.N.", "1,000,000.00"),
         ]
         for valor, letras, monto in casos:
             with self.subTest(valor=valor):
@@ -279,9 +286,9 @@ class TextoActividadesTestCase(SimpleTestCase):
             (["seguridad_vigilancia"],
              "actividades especializadas (seguridad y vigilancia)"),
             (["jardineria"], "jardinería"),
-            # Un id del catálogo anterior no cuenta como actividad.
-            (["labor_3", "mascotas"], "cuidado de mascotas"),
-            (["labor_3", "labor_19"], None),
+            # Un id que no es del tabulador no cuenta como actividad.
+            (["especializadas", "mascotas"], "cuidado de mascotas"),
+            (["especializadas", "desconocida"], None),
             ([], None), (None, None),
         ]
         for actividades, esperado in casos:
@@ -289,7 +296,7 @@ class TextoActividadesTestCase(SimpleTestCase):
                 self.assertEqual(texto_actividades(actividades), esperado)
 
     def test_sin_actividades_validas_la_cuarta_lleva_hueco(self):
-        texto = texto_actividades(["labor_3"])
+        texto = texto_actividades(["desconocida"])
         for tipo in ("planta", "entrada_salida"):
             with self.subTest(tipo=tipo):
                 html = build_html({"actividades_texto": texto}, tipo)
@@ -297,6 +304,107 @@ class TextoActividadesTestCase(SimpleTestCase):
                     "podrá desempeñar")[0]
                 self.assertIn(
                     f"serán las siguientes:\n{HUECO_LARGO}.", cuarta)
+
+class DomicilioYLugarDeFirmaTestCase(SimpleTestCase):
+    def test_domicilio_en_prosa(self):
+        completo = {
+            "lt_calle": "Av. Reforma", "lt_ext": "100", "lt_int": "3B",
+            "lt_colonia": "Juárez", "lt_cp": "06600",
+            "lt_municipio": "Cuauhtémoc", "lt_estado": "Ciudad de México"}
+        casos = [
+            (completo,
+             "Av. Reforma número 100, interior 3B, colonia Juárez, C.P. "
+             "06600, Cuauhtémoc, Ciudad de México"),
+            ({**completo, "lt_int": "", "lt_cp": None},
+             "Av. Reforma número 100, colonia Juárez, Cuauhtémoc, Ciudad "
+             "de México"),
+            ({**completo, "lt_ext": "S/N", "lt_int": ""},
+             "Av. Reforma sin número, colonia Juárez, C.P. 06600, "
+             "Cuauhtémoc, Ciudad de México"),
+            ({"lt_int": "2"},
+             f"{HUECO_LARGO} número {HUECO_CORTO}, interior 2, colonia "
+             f"{HUECO_LARGO}, {HUECO_LARGO}, {HUECO_LARGO}"),
+        ]
+        for data, esperado in casos:
+            with self.subTest(data=data):
+                self.assertEqual(domicilio_contrato(data), esperado)
+
+    def test_lugar_de_firma(self):
+        casos = [
+            # Copia del municipio: lleva su estado.
+            ({"ciudad_firma": "Cuauhtémoc", "lt_municipio": "Cuauhtémoc",
+              "lt_estado": "Ciudad de México"}, "Cuauhtémoc, Ciudad de México"),
+            # Sin ciudad de firma, el municipio con su estado.
+            ({"lt_municipio": "Metepec", "lt_estado": "Estado de México"},
+             "Metepec, Estado de México"),
+            # Otra ciudad dada al corregir: tal cual.
+            ({"ciudad_firma": "Toluca", "lt_municipio": "Metepec",
+              "lt_estado": "Estado de México"}, "Toluca"),
+            # Municipio y estado con el mismo nombre: una vez.
+            ({"lt_municipio": "Puebla", "lt_estado": "Puebla"}, "Puebla"),
+            ({"lt_municipio": "Metepec"}, "Metepec"),
+            ({}, HUECO_LARGO),
+        ]
+        for data, esperado in casos:
+            with self.subTest(data=data):
+                self.assertEqual(lugar_firma(data), esperado)
+
+
+class SeptimaTestCase(SimpleTestCase):
+    def test_un_solo_dia(self):
+        for dias, esperado in ((["jueves"], "los jueves"),
+                               (["sábado"], "los sábados"),
+                               (["domingo"], "los domingos")):
+            with self.subTest(dias=dias):
+                self.assertEqual(frase_dias(dias), esperado)
+
+    def test_la_una_lleva_articulo_singular(self):
+        casos = [
+            ("1:00", "13:30", "de la 1:00 a las 13:30 horas los jueves"),
+            ("20:00", "1:30", "de las 20:00 a la 1:30 horas los jueves"),
+            ("8:00", "16:00", "de las 8:00 a las 16:00 horas los jueves"),
+            ("", "", f"de las {HUECO_MEDIO} a las {HUECO_MEDIO} horas"),
+        ]
+        for tipo in TIPOS:
+            for entrada, salida, esperado in casos:
+                with self.subTest(tipo=tipo, entrada=entrada):
+                    html = build_html(datos_completos(
+                        hora_entrada=entrada, hora_salida=salida,
+                        dias=["jueves"]), tipo)
+                    self.assertIn(
+                        esperado, clausula(html, "SÉPTIMA.", "OCTAVA."))
+
+
+class _MismaClase(type):
+    """Un date o datetime real pasa el isinstance de su versión falsa."""
+
+    def __instancecheck__(cls, obj):
+        return isinstance(obj, cls.__mro__[1])
+
+
+def reloj_del_servidor(instante: datetime) -> ExitStack:
+    """El reloj de un servidor en UTC detenido en `instante`: lo que lea la
+    fecha de hoy, por la zona que sea, la lee de ahí."""
+    class Fecha(date, metaclass=_MismaClase):
+        @classmethod
+        def today(cls):
+            return instante.date()
+
+    class FechaHora(datetime, metaclass=_MismaClase):
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                return instante.replace(tzinfo=None)
+            return instante.astimezone(tz)
+
+    pila = ExitStack()
+    for target, falso in (
+            ("projects.caceh.derivados.datetime", FechaHora),
+            ("projects.caceh.behaviors.genera_pdf.date", Fecha),
+            ("projects.caceh.behaviors.genera_pdf.datetime", FechaHora)):
+        pila.enter_context(mock.patch(target, falso))
+    return pila
+
 
 class GeneraPdfTestCase(CacehBehaviorTestBase):
     def setUp(self):
@@ -345,6 +453,23 @@ class GeneraPdfTestCase(CacehBehaviorTestBase):
         self.assertEqual(datos["dias"][0], "lunes")
         self.assertEqual(datos["monto_pago"], "2500")
         self.assertIn("firma_mes", datos)
+
+    def test_fecha_de_firma_es_la_de_mexico(self):
+        # 01:00 UTC del 1 de enero son las 19:00 del 31 de diciembre en la
+        # Ciudad de México: el contrato se firma el 31.
+        instante = datetime(2027, 1, 1, 1, 0, tzinfo=timezone.utc)
+        with reloj_del_servidor(instante), \
+             mock.patch("projects.caceh.behaviors.genera_pdf.Media") as MM, \
+             mock.patch(
+                 "projects.caceh.behaviors.genera_pdf.render_planta",
+                 return_value=b"%PDF",) as mock_render:
+            MM.return_value.pk = 1
+            GeneraPdfBehavior(self.response)
+
+        datos = mock_render.call_args.args[0]
+        self.assertEqual(
+            (datos["firma_dia"], datos["firma_mes"], datos["firma_anio"]),
+            ("31", "diciembre", "2026"))
 
     def test_actividades_del_flow_se_imprimen_en_la_cuarta(self):
         # El multiselect guarda ids del tabulador; la CUARTA imprime sus

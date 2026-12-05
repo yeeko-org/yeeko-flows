@@ -27,7 +27,7 @@
             "space": "1",
             "platform": "whatsapp",
             "title": "Some Title",
-            "token": "EAAYaIDXd8t4BO4Hjjt2QdBIQyZBZA9ePmHuX7ZC9ZBkIgn2LvMqoDgscNitBqFq4wt0fcQTy1U1HvsFl9RP97R8I8GdH4ZAbmWEGTUD5SJRXm6zAyRYPILvkYCjgWTicUZBRoJOeb9qvvI2rpjZAUzmb42wwM60NdyrlZCxN3ZBTFz3gOCJ5Byhv7tiwKSZARW9D61PKNE4K5NOHQZBNqfVNRkf",
+            "token": "fake-test-token-not-a-real-credential",
             "active": true,
             "init_text_response": true,
             "text_response": true,

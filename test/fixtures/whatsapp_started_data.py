@@ -8,7 +8,7 @@ started_data = {
                     "value": {
                         "contacts": [
                             {
-                                "wa_id": "5215549468438",
+                                "wa_id": "5215500000000",
                                 "profile": {
                                     "name": "Ricardo Sanginés"
                                 }
@@ -18,7 +18,7 @@ started_data = {
                             {
                                 "id": "wamid.HBgNNTIxNTU0OTQ2ODQzOBUC"
                                 "ABIYFjNFQjAxOEUxRDczOTRERkExMDIzODkA",
-                                "from": "5215549468438",
+                                "from": "5215500000000",
                                         "text": {
                                             "body": "started"
                                         },

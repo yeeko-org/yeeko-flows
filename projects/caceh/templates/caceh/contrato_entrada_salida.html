@@ -147,7 +147,7 @@ la cuenta bancaria{% else %}{{ hueco.largo }}{% endif %}, previo consentimiento
 de la «PERSONA TRABAJADORA DEL HOGAR».</p>
 
 <p class="clausula"><strong>SÉPTIMA. JORNADA Y HORARIO.</strong> «LAS PARTES»
-acuerdan que la jornada será de las {{ hora_entrada or hueco.medio }} a las {{ hora_salida or hueco.medio }}
+acuerdan que la jornada será de {{ entrada_frase or 'las ' ~ hueco.medio }} a {{ salida_frase or 'las ' ~ hueco.medio }}
 horas {{ dias_frase or 'los días ' ~ hueco.largo }}. Además, gozará
 del disfrute de los días de descanso obligatorio previstos en el artículo 74 de
 la LFT y en caso de que «LA PERSONA TRABAJADORA DEL HOGAR» labore el día de su
