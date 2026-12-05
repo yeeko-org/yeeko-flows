@@ -1,7 +1,8 @@
 """Siembra el esqueleto conversacional del slice mínimo planta del flujo CACEH
 (§A→§B→§C→§D→§E, camino feliz) en la BD del motor.
 
-Fuente de diseño: `bot_caceh/flows/flujo_simple_v3.md` + `variables_v3.md`.
+Fuente de diseño: `bot_caceh/docs/reference/2026-06-29-flujo-simple-v3.md`
+y `2026-06-29-variables-v3.md`.
 La data vive en `projects/caceh/seed/` (extras, piezas y cableado por
 sección); las primitivas generales en `services.seeder.FlowSeeder`.
 
@@ -9,9 +10,6 @@ Idempotente por upsert: cada corrida actualiza en su lugar (claves
 naturales) y poda lo que ya no esté declarado. Los PKs de Piece/Fragment/
 Reply se conservan entre corridas, así que resembrar NO borra historial de
 interacciones ni rompe sesiones en curso (ver services/seeder/builder.py).
-
-Sin cablear (a propósito): D2 deriva_categoria (solo con tabulador activo);
-queda como pass-through.
 
     python manage.py seed_flow [--space 1]
 """

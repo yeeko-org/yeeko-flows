@@ -40,7 +40,7 @@ class InteractionFactory(DjangoModelFactory):
     persona = optional_sub_factory(MemberAccountFactory)
     created = factory.Faker('date_time_this_year')
     timestamp = factory.Faker('unix_time')
-    raw_payload = factory.Faker('text')
+    raw_data_in = factory.Faker('text')
     reference = safe_pydict()
     apply_behavior = optional_sub_factory(ApplyBehaviorFactory)
 

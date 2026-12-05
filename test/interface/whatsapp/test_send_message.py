@@ -6,6 +6,7 @@ from infrastructure.member.factories import (
 from infrastructure.place.models import Account
 from infrastructure.users.factories import UserFactory
 
+from test.fixtures.fake_contact import FAKE_PHONE_NO_1
 from test.interface.whatsapp.no_send import WhatsAppResponseNoSend
 
 
@@ -13,7 +14,7 @@ class WhatsAppResponseTest(TestCase):
     fixtures = ["test/fixtures/account_fixture.json"]
 
     def setUp(self):
-        self.sender_uid = "525500000000"
+        self.sender_uid = FAKE_PHONE_NO_1
         account = Account.objects.get(pid="103571329211620")
         member = MemberFactory(
             space=account.space, user=UserFactory(phone=self.sender_uid))

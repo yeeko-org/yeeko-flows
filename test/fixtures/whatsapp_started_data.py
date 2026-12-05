@@ -1,3 +1,7 @@
+from test.fixtures.fake_contact import (
+    FAKE_PHONE, FAKE_PROFILE_NAME, FAKE_WAMID
+)
+
 started_data = {
     "entry": [
         {
@@ -8,17 +12,16 @@ started_data = {
                     "value": {
                         "contacts": [
                             {
-                                "wa_id": "5215500000000",
+                                "wa_id": FAKE_PHONE,
                                 "profile": {
-                                    "name": "Ricardo Sanginés"
+                                    "name": FAKE_PROFILE_NAME
                                 }
                             }
                         ],
                         "messages": [
                             {
-                                "id": "wamid.HBgNNTIxNTU0OTQ2ODQzOBUC"
-                                "ABIYFjNFQjAxOEUxRDczOTRERkExMDIzODkA",
-                                "from": "5215500000000",
+                                "id": FAKE_WAMID,
+                                "from": FAKE_PHONE,
                                         "text": {
                                             "body": "started"
                                         },

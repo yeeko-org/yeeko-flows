@@ -1,5 +1,7 @@
 import json
 
+from test.fixtures.fake_contact import FAKE_PHONE, FAKE_PROFILE_NAME
+
 
 def wa_form_reply_data(flow_token: str, selection: list) -> dict:
     """Build a WhatsApp webhook payload for a Flow completion
@@ -21,14 +23,14 @@ def wa_form_reply_data(flow_token: str, selection: list) -> dict:
                             },
                             "contacts": [
                                 {
-                                    "wa_id": "5215500000000",
-                                    "profile": {"name": "Ricardo Sanginés"},
+                                    "wa_id": FAKE_PHONE,
+                                    "profile": {"name": FAKE_PROFILE_NAME},
                                 }
                             ],
                             "messages": [
                                 {
                                     "id": "wamid.WAFORMTEST123",
-                                    "from": "5215500000000",
+                                    "from": FAKE_PHONE,
                                     "timestamp": "1702960757",
                                     "type": "interactive",
                                     "interactive": {

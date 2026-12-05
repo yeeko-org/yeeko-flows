@@ -1,9 +1,11 @@
+import copy
 import gc
 
 from django.test import TestCase
 from infrastructure.service.models import ApiRecord, Platform
 
 from services.request import RequestAbc
+from test.fixtures.whatsapp_started_data import started_data
 
 
 class RequestBase(RequestAbc):
@@ -16,47 +18,7 @@ class RequestBase(RequestAbc):
 
 class RequestAbcTest(TestCase):
     def setUp(self):
-        self.raw_data = {
-            "entry": [
-                {
-                    "id": "112795704944207",
-                    "changes": [
-                        {
-                            "field": "messages",
-                            "value": {
-                                "contacts": [
-                                    {
-                                        "wa_id": "5215549468438",
-                                        "profile": {
-                                            "name": "Ricardo Sanginés"
-                                        }
-                                    }
-                                ],
-                                "messages": [
-                                    {
-                                        "id": "wamid.HBgNNTIxNTU0OTQ2ODQzOBUC"
-                                              "ABIYFjNFQjAxOEUxRDczOTRERkExMD"
-                                              "IzODkA",
-                                        "from": "5215549468438",
-                                        "text": {
-                                            "body": "started"
-                                        },
-                                        "type": "text",
-                                        "timestamp": "1702960757"
-                                    }
-                                ],
-                                "metadata": {
-                                    "phone_number_id": "103571329211620",
-                                    "display_phone_number": "15550578839"
-                                },
-                                "messaging_product": "whatsapp"
-                            }
-                        }
-                    ]
-                }
-            ],
-            "object": "whatsapp_business_account"
-        }
+        self.raw_data = copy.deepcopy(started_data)
 
         self.platform = "test_platform"
         _ = Platform.objects.create(name=self.platform)

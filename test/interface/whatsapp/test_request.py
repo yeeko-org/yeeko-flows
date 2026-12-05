@@ -3,6 +3,7 @@ import gc
 from django.test import TestCase
 from services.request.message_model import TextMessage
 
+from test.fixtures.fake_contact import FAKE_WAMID
 from test.fixtures.whatsapp_started_data import started_data
 from test.interface.whatsapp.no_send import WhatsAppRequestNoSend
 
@@ -28,7 +29,5 @@ class WhatsAppRequestTest(TestCase):
         self.assertEqual(type(message), TextMessage)
 
         self.assertEqual(message.text, "started")  # type: ignore
-        self.assertEqual(
-            message.message_id, "wamid.HBgNNTIxNTU0OTQ2ODQzOBUC"
-            "ABIYFjNFQjAxOEUxRDczOTRERkExMDIzODkA")
+        self.assertEqual(message.message_id, FAKE_WAMID)
         self.assertEqual(message.timestamp, 1702960757)

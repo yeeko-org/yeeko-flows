@@ -4,8 +4,8 @@ Cada esquema declara los datos a extraer + los campos de control del loop
 (`ia_completed`, `ia_pregunta`) y se registra con @register_schema para que la
 unidad de captura `open_question` lo encuentre por nombre. Los nombres de los
 campos coinciden 1:1 con las claves de los `Extra` del flujo (ver
-flows/variables_v3.md). Un `ValueError` de un validador es la repregunta que
-la persona lee, tal cual.
+bot_caceh/docs/reference/2026-06-29-variables-v3.md). Un `ValueError` de un
+validador es la repregunta que la persona lee, tal cual.
 """
 
 from datetime import date

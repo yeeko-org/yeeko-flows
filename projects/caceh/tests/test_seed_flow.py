@@ -165,8 +165,6 @@ class SeedIdempotencyTests(TestCase):
         frag = Piece.objects.get(
             crate__flow__space=self.space,
             name="a_saludo").fragments.first()
-        # A mano (InteractionFactory está desactualizada: pasa raw_payload,
-        # campo que ya no existe en el modelo).
         interaction = Interaction.objects.create(
             mid="wamid.test-idempotencia", is_incoming=False,
             interaction_type=InteractionTypeFactory(),

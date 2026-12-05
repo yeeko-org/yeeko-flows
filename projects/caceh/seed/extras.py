@@ -1,6 +1,6 @@
 """Variables (extras) del flujo CACEH: (nombre, formato|None).
 
-Fuente de diseño: `bot_caceh/flows/variables_v3.md`.
+Fuente de diseño: `bot_caceh/docs/reference/2026-06-29-variables-v3.md`.
 
 Format: listas y los historiales transitorios = json; monto_pago = int; el
 resto str (default). salario_diario queda str a propósito: el behavior

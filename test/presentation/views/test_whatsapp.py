@@ -1,5 +1,8 @@
+import copy
+import gc
 import json
-from re import M
+from unittest import mock
+
 from django.conf import settings
 from django.test import TestCase, Client
 from django.urls import reverse
@@ -8,12 +11,30 @@ from infrastructure.place.models import Account
 
 from infrastructure.users.models import User
 
+from test.fixtures.fake_contact import FAKE_PHONE
+from test.fixtures.whatsapp_started_data import started_data
+from test.interface.whatsapp.no_send import (
+    WhatsAppRequestNoSend, WhatsAppResponseNoSend
+)
 
+
+# The view hard-wires the real classes, which call Graph API (mark as
+# read, send); swap them where the view looks them up.
+@mock.patch.multiple(
+    "presentation.webhook.whatsapp",
+    WhatsAppRequest=WhatsAppRequestNoSend,
+    WhatsAppResponse=WhatsAppResponseNoSend,
+)
 class WebhookWhastAppTest(TestCase):
     fixtures = ["test/fixtures/account_fixture.json"]
 
     def setUp(self):
         self.client = Client()
+
+    def tearDown(self):
+        # ApiRecord.__del__ saves on GC; collect while this test's
+        # transaction is still open.
+        gc.collect()
 
     def test_get_subscribe(self):
         verify_token = getattr(settings, "WEBHOOK_TOKEN_WHATSAPP")
@@ -35,48 +56,7 @@ class WebhookWhastAppTest(TestCase):
         self.assertEqual(response.content, b"test_challenge")
 
     def test_post_started(self):
-        data = {
-            "entry": [
-                {
-                    "id": "112795704944207",
-                    "changes": [
-                        {
-                            "field": "messages",
-                            "value": {
-                                "contacts": [
-                                    {
-                                        "wa_id": "5215549468438",
-                                        "profile": {
-                                            "name": "Ricardo Sanginés"
-                                        }
-                                    }
-                                ],
-                                "messages": [
-                                    {
-                                        "id": "wamid.HBgNNTIxNTU0OTQ2ODQzOBUC"
-                                              "ABIYFjNFQjAxOEUxRDczOTRERkExMD"
-                                              "IzODkA",
-                                        "from": "5215549468438",
-                                        "text": {
-                                            "body": "started"
-                                        },
-                                        "type": "text",
-                                        "timestamp": "1702960757"
-                                    }
-                                ],
-                                "metadata": {
-                                    "phone_number_id": "103571329211620",
-                                    "display_phone_number": "15550578839"
-                                },
-                                "messaging_product": "whatsapp"
-                            }
-                        }
-                    ]
-                }
-            ],
-            "object": "whatsapp_business_account"
-        }
-
+        data = copy.deepcopy(started_data)
         url = reverse('webhook_meta_whatsapp')
 
         response = self.client.post(
@@ -85,14 +65,14 @@ class WebhookWhastAppTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
-        account = Account.objects.get(pid="112795704944207")
+        # The account is resolved by metadata.phone_number_id, not by
+        # the entry id (that is the WABA).
+        account = Account.objects.get(pid="103571329211620")
 
-        self.assertTrue(User.objects.filter(
-            phone="5215549468438"
-        ).exists())
+        self.assertTrue(User.objects.filter(phone=FAKE_PHONE).exists())
         self.assertTrue(Member.objects.filter(
-            user__phone="5215549468438", space=account.space
+            user__phone=FAKE_PHONE, space=account.space
         ).exists())
         self.assertTrue(MemberAccount.objects.filter(
-            member__user__phone="5215549468438", account=account
+            member__user__phone=FAKE_PHONE, account=account
         ).exists())
